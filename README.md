@@ -48,7 +48,9 @@ I test HTTP usano un server locale con HTML simulato. Per verificare l'accesso a
 Il workflow JobTracker esegue build e test su push e pull request. Solo le esecuzioni manuali e programmate avviano anche l'importazione reale. Il profilo `batch` disabilita il cron interno, esegue una sola importazione e chiude Spring. Il profilo `intesa` seleziona il portale reale.
 
 1. In Settings → Environments → mongo → Environment secrets crea il secret `MONGODB_URI`. Copia solo la URI completa, senza virgolette o prefisso.
-2. Verifica che il runner possa raggiungere Atlas. Gli IP dei runner GitHub standard possono cambiare. Per limitare l'accesso a un singolo IP usa un runner con uscita fissa autorizzata.
+2. Crea un service account Atlas dedicato al progetto con ruolo Project Network Access Manager. Aggiungi nello stesso environment i secret ATLAS_PROJECT_ID (ID progetto di 24 cifre esadecimali), ATLAS_CLIENT_ID e ATLAS_CLIENT_SECRET. Se l'organizzazione richiede una lista IP anche per le API amministrative, serve un runner con uscita già autorizzata. Limita l'environment al branch predefinito e proteggi le modifiche al workflow.
 3. Pubblica il workflow sul branch predefinito. In Actions → JobTracker → Run workflow seleziona quel branch e verifica i log. L'esecuzione scrive su Atlas.
 
 Il calendario usa Europe/Rome alle 08, 13 e 19. GitHub può ritardare gli avvii. Per eseguire il batch localmente con la stessa configurazione usa `java -jar target/jobtracker-0.1.0.jar --spring.profiles.active=intesa,batch` dopo `mvn verify`.
+
+Prima dell'importazione il runner rileva l'IPv4 pubblico tramite ipify e verifica la lista IP del progetto. Se manca una regola, ne crea una temporanea per quel solo IP. Attende lo stato ACTIVE e al termine tenta di rimuovere la propria regola anche in caso di errore. In caso di interruzione la regola scade dopo 30 minuti. Le regole preesistenti restano invariate.
