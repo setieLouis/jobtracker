@@ -4,11 +4,11 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -16,12 +16,12 @@ import org.springframework.stereotype.Service;
 class JobService {
     private static final Logger log = LoggerFactory.getLogger(JobService.class);
     private final JobSource source;
-    private final JdbcTemplate db;
+    private final JobRepository repository;
     private final Clock clock;
 
-    JobService(JobSource source, JdbcTemplate db, Clock clock) {
+    JobService(JobSource source, JobRepository repository, Clock clock) {
         this.source = source;
-        this.db = db;
+        this.repository = repository;
         this.clock = clock;
     }
 
@@ -30,7 +30,7 @@ class JobService {
     public synchronized void refresh() {
         var now = clock.instant();
         var today = LocalDate.ofInstant(now, clock.getZone());
-        java.util.List<JobOffer> offers;
+        List<JobOffer> offers;
         try {
             offers = source.fetchJobs(today);
         } catch (IOException e) {
@@ -40,17 +40,13 @@ class JobService {
         int inserted = 0;
         for (var job : offers) {
             if (!today.equals(job.publishedOn())) continue;
-            inserted += db.update("""
-                    INSERT INTO offers (external_id, title, city, published_on, first_seen)
-                    SELECT ?, ?, ?, ?, ?
-                    WHERE NOT EXISTS (SELECT 1 FROM offers WHERE external_id = ?)
-                    """, job.id(), job.title(), job.city(), today, now, job.id());
+            if (repository.saveIfAbsent(job, now)) inserted++;
         }
         log.info("Offerte | lette {} | nuove {} | data {}", offers.size(), inserted, today);
     }
 
     @Scheduled(fixedDelay = 60000)
     public void cleanup() {
-        db.update("DELETE FROM offers WHERE first_seen <= ?", clock.instant().minus(Duration.ofHours(24)));
+        repository.deleteSeenOnOrBefore(clock.instant().minus(Duration.ofHours(24)));
     }
 }

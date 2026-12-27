@@ -15,9 +15,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JobServiceTest {
     @Autowired JdbcTemplate db;
     @Autowired JobSource source;
+    @Autowired JobRepository repository;
 
     private JobService at(String instant) {
-        return new JobService(source, db, Clock.fixed(Instant.parse(instant), ZoneId.of(Application.ZONE)));
+        return new JobService(source, repository, Clock.fixed(Instant.parse(instant), ZoneId.of(Application.ZONE)));
     }
 
     @Test
