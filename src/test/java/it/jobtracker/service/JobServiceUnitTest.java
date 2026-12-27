@@ -1,4 +1,9 @@
-package it.jobtracker;
+package it.jobtracker.service;
+
+import it.jobtracker.Application;
+import it.jobtracker.model.JobOffer;
+import it.jobtracker.repository.JobRepository;
+import it.jobtracker.source.JobSource;
 
 import java.time.Clock;
 import java.time.Duration;

@@ -1,4 +1,6 @@
-package it.jobtracker;
+package it.jobtracker.source;
+
+import it.jobtracker.model.JobOffer;
 
 import com.sun.net.httpserver.HttpServer;
 import java.net.*;

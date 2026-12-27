@@ -1,4 +1,6 @@
-package it.jobtracker;
+package it.jobtracker.repository;
+
+import it.jobtracker.model.JobOffer;
 
 import java.time.Instant;
 import org.springframework.jdbc.core.JdbcTemplate;

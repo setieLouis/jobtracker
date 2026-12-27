@@ -1,4 +1,4 @@
-package it.jobtracker;
+package it.jobtracker.model;
 
 import java.time.LocalDate;
 

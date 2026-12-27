@@ -1,4 +1,8 @@
-package it.jobtracker;
+package it.jobtracker.service;
+
+import it.jobtracker.Application;
+import it.jobtracker.repository.JobRepository;
+import it.jobtracker.source.JobSource;
 
 import java.io.IOException;
 import java.time.*;

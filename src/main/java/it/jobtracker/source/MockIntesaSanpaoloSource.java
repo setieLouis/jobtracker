@@ -1,4 +1,6 @@
-package it.jobtracker;
+package it.jobtracker.source;
+
+import it.jobtracker.model.JobOffer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;

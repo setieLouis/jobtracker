@@ -1,4 +1,6 @@
-package it.jobtracker;
+package it.jobtracker.source;
+
+import it.jobtracker.model.JobOffer;
 
 import java.io.IOException;
 import java.net.URI;
