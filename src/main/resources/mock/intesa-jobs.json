@@ -1,0 +1,5 @@
+[
+  {"id":"001","title":"Java Developer","city":"Milano","daysAgo":0},
+  {"id":"002","title":"Data Analyst","city":"Torino","daysAgo":0},
+  {"id":"003","title":"Risk Analyst","city":"Roma","daysAgo":1}
+]
