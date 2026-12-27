@@ -47,7 +47,7 @@ I test HTTP usano un server locale con HTML simulato. Per verificare l'accesso a
 
 Il workflow JobTracker esegue build e test su push e pull request. Solo le esecuzioni manuali e programmate avviano anche l'importazione reale. Il profilo `batch` disabilita il cron interno, esegue una sola importazione e chiude Spring. Il profilo `intesa` seleziona il portale reale.
 
-1. In Settings → Secrets and variables → Actions crea il repository secret `MONGODB_URI`. Copia solo la URI completa, senza virgolette o prefisso.
+1. In Settings → Environments → mongo → Environment secrets crea il secret `MONGODB_URI`. Copia solo la URI completa, senza virgolette o prefisso.
 2. Verifica che il runner possa raggiungere Atlas. Gli IP dei runner GitHub standard possono cambiare. Per limitare l'accesso a un singolo IP usa un runner con uscita fissa autorizzata.
 3. Pubblica il workflow sul branch predefinito. In Actions → JobTracker → Run workflow seleziona quel branch e verifica i log. L'esecuzione scrive su Atlas.
 
