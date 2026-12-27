@@ -1,0 +1,21 @@
+package it.jobtracker.repository.mongo;
+
+import it.jobtracker.model.JobOffer;
+import java.time.Instant;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.MongoId;
+
+@Document("job_offers")
+record JobDocument(
+        @MongoId String id,
+        String title,
+        String city,
+        String publishedOn,
+        @Indexed(expireAfter = "24h") Instant createdAt) {
+
+    static JobDocument from(JobOffer offer, Instant firstSeen) {
+        return new JobDocument(offer.id(), offer.title(), offer.city(),
+                offer.publishedOn().toString(), firstSeen);
+    }
+}

@@ -12,7 +12,23 @@ Per provare la deduplicazione imposta `JOBS_CRON='*/10 * * * * *'`. Nei log vedr
 
 Il file `src/main/resources/mock/intesa-jobs.json` contiene dati inventati. Il campo `daysAgo` vale 0 per oggi e 1 per ieri. La data fa parte dell'identificativo simulato per generare nuove offerte ogni giorno.
 
-H2 conserva i dati in memoria fino allo spegnimento. Ogni minuto il servizio elimina le offerte inserite da almeno 24 ore. Le letture ripetute non prolungano la durata.
+## MongoDB
+
+Per avviare il servizio serve MongoDB. Il valore predefinito è `mongodb://localhost:27017/jobtracker`. Per Atlas puoi creare il file locale `atlas-credentials.env` nella directory di avvio, accanto a `pom.xml`. Inserisci una riga `MONGODB_URI="mongodb+srv://..."` con la URI completa. Il file è escluso da Git. Se è presente la variabile di ambiente `MONGODB_URI`, ha la precedenza e il file viene ignorato.
+
+In alternativa imposta `MONGODB_URI` con la stringa di connessione del cluster. In Bash puoi inserirla senza mostrarla a schermo o salvarla nella cronologia.
+
+```bash
+read -rs -p "URI MongoDB Atlas: " MONGODB_URI
+export MONGODB_URI
+mvn spring-boot:run
+```
+
+Il database è `jobtracker`. L'utente deve poter scrivere nella collection `job_offers` e creare indici. Anche il profilo predefinito salva le offerte simulate nel database configurato. Per tenere separati i dati simulati da quelli reali usa un'istanza locale per le prove.
+
+La chiave `_id` identifica l'offerta. La data di pubblicazione è una stringa ISO in `publishedOn`. L'indice TTL sul campo BSON Date `createdAt` scade dopo 86.400 secondi dalla prima rilevazione. I duplicati non rinnovano la scadenza. MongoDB elimina i documenti in background, quindi possono restare visibili per qualche tempo dopo la scadenza.
+
+I test Maven usano un server MongoDB simulato in memoria e non richiedono Atlas.
 
 ## Portale Intesa Sanpaolo
 
@@ -26,3 +42,13 @@ java -jar target/jobtracker-0.1.0.jar --spring.profiles.active=intesa
 La sorgente legge le pagine in ordine di data decrescente e apre le singole schede per verificare la data. Si ferma dopo una pagina interamente precedente a oggi oppure alla fine dei risultati. L'intervallo tra richieste è di un secondo (`intesa.delay-ms`). La località rimane vuota quando manca nella riga. I log segnalano eventuali schede saltate. Se il portale è irraggiungibile il servizio riprova al prossimo orario programmato.
 
 I test HTTP usano un server locale con HTML simulato. Per verificare l'accesso al portale controlla i log dell'importazione con il profilo intesa.
+
+## GitHub Actions
+
+Il workflow JobTracker esegue build e test su push e pull request. Solo le esecuzioni manuali e programmate avviano anche l'importazione reale. Il profilo `batch` disabilita il cron interno, esegue una sola importazione e chiude Spring. Il profilo `intesa` seleziona il portale reale.
+
+1. In Settings → Secrets and variables → Actions crea il repository secret `MONGODB_URI`. Copia solo la URI completa, senza virgolette o prefisso.
+2. Verifica che il runner possa raggiungere Atlas. Gli IP dei runner GitHub standard possono cambiare. Per limitare l'accesso a un singolo IP usa un runner con uscita fissa autorizzata.
+3. Pubblica il workflow sul branch predefinito. In Actions → JobTracker → Run workflow seleziona quel branch e verifica i log. L'esecuzione scrive su Atlas.
+
+Il calendario usa Europe/Rome alle 08, 13 e 19. GitHub può ritardare gli avvii. Per eseguire il batch localmente con la stessa configurazione usa `java -jar target/jobtracker-0.1.0.jar --spring.profiles.active=intesa,batch` dopo `mvn verify`.
