@@ -1,0 +1,1 @@
+mongodb://adjams_db_user:gEU5agC9qSLGY2yj@ac-lwzusr5-shard-00-00.elnkkja.mongodb.net:27017,ac-lwzusr5-shard-00-01.elnkkja.mongodb.net:27017,ac-lwzusr5-shard-00-02.elnkkja.mongodb.net:27017/?ssl=true&replicaSet=atlas-iwt0pc-shard-0&authSource=admin&compressors=zlib

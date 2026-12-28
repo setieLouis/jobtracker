@@ -12,7 +12,42 @@ Per provare la deduplicazione imposta `JOBS_CRON='*/10 * * * * *'`. Nei log vedr
 
 Il file `src/main/resources/mock/intesa-jobs.json` contiene dati inventati. Il campo `daysAgo` vale 0 per oggi e 1 per ieri. La data fa parte dell'identificativo simulato per generare nuove offerte ogni giorno.
 
-## MongoDB
+## MongoDB locale
+
+Su macOS verifica con `podman machine list` che la macchina sia avviata. Se la lista è vuota esegui `podman machine init`, poi `podman machine start`. Se la macchina è già attiva salta questi passaggi.
+
+Crea il container una sola volta con Podman, senza richiedere Compose:
+
+```bash
+podman run -d --name jobtracker-mongo \
+  -p 127.0.0.1:27018:27017 \
+  -v jobtracker_mongo-data:/data/db \
+  docker.io/library/mongo:8.0
+```
+
+Agli avvii successivi usa `podman start jobtracker-mongo` se il container è fermo. Verifica che il ping restituisca `ok: 1`, poi avvia il progetto con Java 21 e Maven dalla radice di JobTracker.
+
+```bash
+podman exec jobtracker-mongo mongosh --quiet --eval 'db.adminCommand({ping: 1})'
+mvn spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+Il profilo `local` usa `mongodb://127.0.0.1:27018/jobtracker_local` anche se hai configurato `MONGODB_URI` per Atlas. MongoDB ascolta solo in locale e non richiede credenziali. Il volume conserva i dati tra gli avvii. Se hai MongoDB nativo sulla stessa porta puoi saltare i passaggi Podman.
+
+Per eseguire una sola importazione da Intesa sul database locale:
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=local,intesa,batch
+```
+
+Per una singola prova con dati simulati usa `local,batch`. Per leggere gli annunci e fermare MongoDB:
+
+```bash
+podman exec jobtracker-mongo mongosh jobtracker_local --quiet --eval 'db.job_offers.find().toArray()'
+podman stop jobtracker-mongo
+```
+
+## MongoDB senza profilo local
 
 Per avviare il servizio serve MongoDB. Il valore predefinito è `mongodb://localhost:27017/jobtracker`. Per Atlas puoi creare il file locale `atlas-credentials.env` nella directory di avvio, accanto a `pom.xml`. Inserisci una riga `MONGODB_URI="mongodb+srv://..."` con la URI completa. Il file è escluso da Git. Se è presente la variabile di ambiente `MONGODB_URI`, ha la precedenza e il file viene ignorato.
 

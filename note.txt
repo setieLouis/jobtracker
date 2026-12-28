@@ -1,0 +1,20 @@
+codex resume 01a2b886-f97d-7e11-94ce-b4ea33c9c822
+podman run -d \
+  -p 127.0.0.1:1455:1455 \
+  -v "$(pwd):/workspace" \
+  -w /workspace \
+  codex-sandbox \
+  tail -f /dev/null
+
+podman exec -it sad_mendel /bin/bash
+codex --sandbox danger-full-access
+codex resume 01a2b886-f97d-7e11-94ce-b4ea33c9c822
+mongo locale
+  mvn spring-boot:run -Dspring-boot.run.profiles=local,intesa,batch
+  mongodb://127.0.0.1:27018
+
+
+  podman run -d --name jobtracker-mongo \
+    -p 127.0.0.1:27018:27017 \
+    -v jobtracker_mongo-data:/data/db \
+    docker.io/library/mongo:8.0

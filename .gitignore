@@ -2,3 +2,4 @@
 .idea
 *.env
 *.log
+/local_file
