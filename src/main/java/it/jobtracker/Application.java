@@ -18,6 +18,15 @@ public class Application {
     public static final String ZONE = "Europe/Rome";
 
     public static void main(String[] args) throws IOException {
+        if (java.util.Arrays.asList(args).contains("--telegram-check")) {
+            try {
+                it.jobtracker.telegram.TelegramClient.configured().check();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Verifica Telegram interrotta");
+            }
+            return;
+        }
         var app = new SpringApplication(Application.class);
         if (System.getenv("MONGODB_URI") == null) {
             app.setDefaultProperties(localMongoDefaults(Path.of("atlas-credentials.env")));
