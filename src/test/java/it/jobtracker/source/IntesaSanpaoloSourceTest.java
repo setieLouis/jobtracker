@@ -66,7 +66,9 @@ class IntesaSanpaoloSourceTest {
             var source = new IntesaSanpaoloSource(URI.create("http://127.0.0.1:" + server.getAddress().getPort()), 0);
             var today = LocalDate.of(2026, 12, 2);
             var stats = new ScanStats();
-            assertThat(source.fetchJobs(today, stats)).containsExactly(new JobOffer("intesa-11", "Java", "Milano", today));
+            assertThat(source.fetchJobs(today, stats)).containsExactly(new JobOffer(
+                    "intesa-11", "Java", "Milano", today,
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/job/Test/11/"));
             assertThat(stats.pages()).isEqualTo(2);
             assertThat(stats.analyzed()).isEqualTo(3);
             assertThat(stats.accepted()).isOne();

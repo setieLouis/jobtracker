@@ -123,7 +123,7 @@ class IntesaSanpaoloSource implements JobSource {
                         log.info("Scansione terminata alla prima offerta precedente a oggi ({})", date);
                         return offers;
                     }
-                    if (accepted) offers.add(new JobOffer("intesa-" + id, link.text(), location, date));
+                    if (accepted) offers.add(new JobOffer("intesa-" + id, link.text(), location, date, detail.location()));
                 } catch (IOException e) {
                     if (Thread.currentThread().isInterrupted()) throw e;
                     stats.missingDate();

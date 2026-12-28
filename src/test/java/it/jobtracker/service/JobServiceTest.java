@@ -55,6 +55,21 @@ class JobServiceTest {
     }
 
     @Test
+    void savesUrlAndBackfillsOlderDocumentsWithoutRenewingExpiration() {
+        var now = Instant.parse("2026-12-28T10:00:00Z");
+        var offer = new JobOffer("test-url", "Java", "Roma", LocalDate.of(2026, 12, 28),
+                "https://example.org/job/Java/123/");
+        var collection = mongo.getCollection("job_offers");
+        var filter = new Document("_id", offer.id());
+        assertThat(repository.saveIfAbsent(offer, now)).isTrue();
+        assertThat(collection.find(filter).first()).containsEntry("url", offer.url());
+        collection.updateOne(filter, new Document("$unset", new Document("url", "")));
+        assertThat(repository.saveIfAbsent(offer, now.plusSeconds(60))).isFalse();
+        assertThat(collection.find(filter).first()).containsEntry("url", offer.url())
+                .containsEntry("createdAt", Date.from(now));
+    }
+
+    @Test
     void createsDailyTtlIndex() {
         assertThat(mongo.getCollection("job_offers").listIndexes()).anySatisfy(index -> {
             assertThat(index.get("key")).isEqualTo(new Document("createdAt", 1));

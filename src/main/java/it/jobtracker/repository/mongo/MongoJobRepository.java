@@ -5,6 +5,9 @@ import it.jobtracker.repository.JobRepository;
 import java.time.Instant;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -21,6 +24,10 @@ class MongoJobRepository implements JobRepository {
             mongo.insert(JobDocument.from(offer, firstSeen));
             return true;
         } catch (DuplicateKeyException duplicate) {
+            if (offer.url() != null && !offer.url().isBlank()) {
+                var missingUrl = Criteria.where("_id").is(offer.id()).and("url").is(null);
+                mongo.updateFirst(Query.query(missingUrl), Update.update("url", offer.url()), JobDocument.class);
+            }
             return false;
         }
     }

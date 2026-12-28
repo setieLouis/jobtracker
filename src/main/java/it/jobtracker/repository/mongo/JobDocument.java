@@ -12,10 +12,11 @@ record JobDocument(
         String title,
         String city,
         String publishedOn,
+        String url,
         @Indexed(expireAfter = "24h") Instant createdAt) {
 
     static JobDocument from(JobOffer offer, Instant firstSeen) {
         return new JobDocument(offer.id(), offer.title(), offer.city(),
-                offer.publishedOn().toString(), firstSeen);
+                offer.publishedOn().toString(), offer.url(), firstSeen);
     }
 }

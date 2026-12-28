@@ -61,7 +61,7 @@ mvn spring-boot:run
 
 Il database è `jobtracker`. L'utente deve poter scrivere nella collection `job_offers` e creare indici. Anche il profilo predefinito salva le offerte simulate nel database configurato. Per tenere separati i dati simulati da quelli reali usa un'istanza locale per le prove.
 
-La chiave `_id` identifica l'offerta. La data di pubblicazione è una stringa ISO in `publishedOn`. L'indice TTL sul campo BSON Date `createdAt` scade dopo 86.400 secondi dalla prima rilevazione. I duplicati non rinnovano la scadenza. MongoDB elimina i documenti in background, quindi possono restare visibili per qualche tempo dopo la scadenza.
+La chiave `_id` identifica l'offerta. Per gli annunci reali, `url` contiene il link diretto alla scheda Intesa. Se manca, viene aggiunto quando l'offerta viene nuovamente importata, senza modificare `createdAt`. La data di pubblicazione è una stringa ISO in `publishedOn`. L'indice TTL sul campo BSON Date `createdAt` scade dopo 86.400 secondi dalla prima rilevazione. I duplicati non rinnovano la scadenza. MongoDB elimina i documenti in background, quindi possono restare visibili per qualche tempo dopo la scadenza.
 
 I test Maven usano un server MongoDB simulato in memoria e non richiedono Atlas.
 
