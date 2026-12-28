@@ -8,4 +8,10 @@ import java.util.List;
 
 public interface JobSource {
     List<JobOffer> fetchJobs(LocalDate today) throws IOException;
+
+    default List<JobOffer> fetchJobs(LocalDate today, ScanStats stats) throws IOException {
+        var offers = fetchJobs(today);
+        for (var offer : offers) stats.classified(today.equals(offer.publishedOn()));
+        return offers;
+    }
 }

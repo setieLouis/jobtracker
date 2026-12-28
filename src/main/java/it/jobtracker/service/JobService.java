@@ -1,13 +1,14 @@
 package it.jobtracker.service;
 
 import it.jobtracker.Application;
-import it.jobtracker.model.JobOffer;
+import it.jobtracker.source.ScanStats;
 import it.jobtracker.repository.JobRepository;
 import it.jobtracker.source.JobSource;
 
 import java.io.IOException;
 import java.time.Clock;
-import java.time.LocalDate;
+import java.time.Duration;
+import java.time.format.DateTimeFormatter;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,14 +49,50 @@ class JobService {
     }
 
     public synchronized void refresh() throws IOException {
-        var now = clock.instant();
-        var today = LocalDate.ofInstant(now, clock.getZone());
-        var offers = source.fetchJobs(today);
+        var start = clock.instant().atZone(clock.getZone());
+        var today = start.toLocalDate();
+        var stats = new ScanStats();
         int inserted = 0;
-        for (var job : offers) {
-            if (!today.equals(job.publishedOn())) continue;
-            if (repository.saveIfAbsent(job, now)) inserted++;
+        int errors = 0;
+        try {
+            var offers = source.fetchJobs(today, stats);
+            for (var job : offers) {
+                if (!today.equals(job.publishedOn())) continue;
+                if (repository.saveIfAbsent(job, start.toInstant())) inserted++;
+            }
+        } catch (IOException | RuntimeException e) {
+            errors++;
+            throw e;
+        } finally {
+            var time = DateTimeFormatter.ofPattern("HH:mm:ss");
+            var end = clock.instant().atZone(clock.getZone());
+            var elapsed = Duration.between(start, end);
+            var duration = "%02d:%02d:%02d".formatted(
+                    elapsed.toHours(), elapsed.toMinutesPart(), elapsed.toSecondsPart());
+            log.info("""
+
+                    ╔════════════════════════════════════════╗
+                    ║         RIEPILOGO IMPORTAZIONE         ║
+                    ╠══════════════════════════╦═════════════╣
+                    ║ Metrica                  ║ Risultato   ║
+                    ╠══════════════════════════╬═════════════╣
+                    ║ Data                     ║ %-11s ║
+                    ║ Inizio                   ║ %-11s ║
+                    ║ Fine                     ║ %-11s ║
+                    ║ Durata                   ║ %-11s ║
+                    ╠══════════════════════════╬═════════════╣
+                    ║ Pagine analizzate        ║ %11d ║
+                    ║ Annunci analizzati       ║ %11d ║
+                    ║ Accettati                ║ %11d ║
+                    ║ Scartati                 ║ %11d ║
+                    ╠══════════════════════════╬═════════════╣
+                    ║ Warning                  ║ %11d ║
+                    ║ Errori                   ║ %11d ║
+                    ║ Nuovi inserimenti        ║ %11d ║
+                    ╚══════════════════════════╩═════════════╝""".formatted(
+                    today.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), start.format(time), end.format(time),
+                    duration, stats.pages(), stats.analyzed(), stats.accepted(), stats.rejected(),
+                    stats.warnings(), errors, inserted));
         }
-        log.info("Offerte | lette {} | nuove {} | data {}", offers.size(), inserted, today);
     }
 }

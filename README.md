@@ -74,7 +74,7 @@ mvn package
 java -jar target/jobtracker-0.1.0.jar --spring.profiles.active=intesa
 ```
 
-La sorgente legge le pagine in ordine di data decrescente e apre le singole schede per verificare la data. Si ferma dopo una pagina interamente precedente a oggi oppure alla fine dei risultati. L'intervallo tra richieste è di un secondo (`intesa.delay-ms`). La località rimane vuota quando manca nella riga. I log segnalano eventuali schede saltate. Se il portale è irraggiungibile il servizio riprova al prossimo orario programmato.
+Il profilo `intesa` limita la ricerca alle offerte in Italia con il filtro del portale `optionsFacetsDD_country=IT` su ogni pagina. La sorgente legge le pagine in ordine di data decrescente e apre le singole schede per verificare la data. Si ferma alla prima scheda con data precedente a oggi oppure alla fine dei risultati. Se la data manca o non è leggibile, registra un avviso e prosegue. Se il portale restituisce risultati fuori ordine, eventuali offerte di oggi successive alla prima scheda più vecchia possono sfuggire. L'intervallo tra richieste è di un secondo (`intesa.delay-ms`). La località rimane vuota quando manca nella riga. I log segnalano eventuali schede saltate. Se il portale è irraggiungibile il servizio riprova al prossimo orario programmato.
 
 I test HTTP usano un server locale con HTML simulato. Per verificare l'accesso al portale controlla i log dell'importazione con il profilo intesa.
 

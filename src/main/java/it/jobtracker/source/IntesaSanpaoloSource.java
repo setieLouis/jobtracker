@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
@@ -21,10 +22,15 @@ import org.springframework.stereotype.Component;
 @Component
 @Profile("intesa")
 class IntesaSanpaoloSource implements JobSource {
+    private static final Logger log = LoggerFactory.getLogger(IntesaSanpaoloSource.class);
     private static final Pattern ID = Pattern.compile("/job/.+?/(\\d+)/?$");
     private static final Pattern OFFSET = Pattern.compile("[?&]startrow=(\\d+)");
-    private static final Pattern DATE = Pattern.compile(
+    private static final Pattern DAY_FIRST = Pattern.compile(
             "(?iu)\\b(?:data|date)\\s*:\\s*(\\d{1,2}\\s+\\p{L}{3,4})\\.?\\s+(\\d{4})");
+    private static final Pattern MONTH_FIRST = Pattern.compile(
+            "(?iu)\\bdate\\s*:\\s*([a-z]{3})\\.?\\s+(\\d{1,2}),\\s*(\\d{4})");
+    private static final DateTimeFormatter ENGLISH = new DateTimeFormatterBuilder()
+            .parseCaseInsensitive().appendPattern("MMM d uuuu").toFormatter(Locale.ENGLISH);
     private static final DateTimeFormatter ITALIAN = new DateTimeFormatterBuilder()
             .parseCaseInsensitive().appendPattern("d MMM uuuu").toFormatter(Locale.ITALIAN);
     private final URI base;
@@ -51,9 +57,14 @@ class IntesaSanpaoloSource implements JobSource {
     }
 
     static LocalDate publishedOn(Document page) throws IOException {
-        var matcher = DATE.matcher(page.text().replace('\u00a0', ' '));
+        var text = page.text().replace('\u00a0', ' ');
+        var matcher = DAY_FIRST.matcher(text);
         try {
             if (matcher.find()) return LocalDate.parse(matcher.group(1) + " " + matcher.group(2), ITALIAN);
+            var english = MONTH_FIRST.matcher(text);
+            if (english.find()) {
+                return LocalDate.parse(english.group(1) + " " + english.group(2) + " " + english.group(3), ENGLISH);
+            }
             var structured = Pattern.compile("\"datePosted\"\\s*:\\s*\"(\\d{4}-\\d{2}-\\d{2})")
                     .matcher(page.select("script[type=application/ld+json]").html());
             if (structured.find()) return LocalDate.parse(structured.group(1));
@@ -65,14 +76,19 @@ class IntesaSanpaoloSource implements JobSource {
 
     @Override
     public List<JobOffer> fetchJobs(LocalDate today) throws IOException {
+        return fetchJobs(today, new ScanStats());
+    }
+
+    @Override
+    public List<JobOffer> fetchJobs(LocalDate today, ScanStats stats) throws IOException {
         var offers = new ArrayList<JobOffer>();
         var seen = new HashSet<String>();
+        record Listing(String path, Element link) {}
         int offset = 0;
         while (true) {
-            var page = read("/search/?q=&sortColumn=referencedate&sortDirection=desc&startrow=" + offset);
+            var page = read("/search/?q=&optionsFacetsDD_country=IT&sortColumn=referencedate&sortDirection=desc&startrow=" + offset);
             int next = Integer.MAX_VALUE;
-            int before = seen.size();
-            boolean allOlder = true;
+            var listings = new LinkedHashMap<String, Listing>();
             for (Element link : page.select("a[href]")) {
                 var cursor = OFFSET.matcher(link.attr("href"));
                 if (cursor.find()) {
@@ -81,25 +97,40 @@ class IntesaSanpaoloSource implements JobSource {
                 }
                 String path = link.absUrl("href").replaceFirst("^https?://[^/]+", "");
                 var id = ID.matcher(path.split("[?#]", 2)[0]);
-                if (!id.matches() || link.text().isBlank() || !seen.add(id.group(1))) continue;
-                var detail = read(id.group());
-                try {
-                    var date = publishedOn(detail);
-                    if (date.isBefore(today)) continue;
-                    allOlder = false;
-                    if (!date.equals(today)) continue;
-                    var row = link.closest("tr");
-                    var city = row == null ? null : row.selectFirst(".jobLocation, .colLocation, [itemprop=jobLocation]");
-                    offers.add(new JobOffer("intesa-" + id.group(1), link.text(),
-                            city == null ? "" : city.text(), date));
-                } catch (IOException e) {
-                    if (Thread.currentThread().isInterrupted()) throw e;
-                    allOlder = false;
-                    LoggerFactory.getLogger(getClass()).warn("Scheda {} saltata: {}", id.group(1), e.getMessage());
+                if (id.matches() && !link.text().isBlank()) {
+                    listings.putIfAbsent(id.group(1), new Listing(id.group(), link));
                 }
             }
-            if (seen.size() == before) throw new IOException("Elenco assente o ripetuto a startrow=" + offset);
-            if (allOlder || next == Integer.MAX_VALUE) return offers;
+            listings.keySet().removeAll(seen);
+            stats.pageRead();
+            log.info("Pagina {} | Annunci trovati: {}", stats.pages(), listings.size());
+            if (listings.isEmpty()) throw new IOException("Elenco assente o ripetuto a startrow=" + offset);
+            seen.addAll(listings.keySet());
+            for (var entry : listings.entrySet()) {
+                var id = entry.getKey();
+                var link = entry.getValue().link();
+                var detail = read(entry.getValue().path());
+                try {
+                    var date = publishedOn(detail);
+                    var row = link.closest("tr");
+                    var city = row == null ? null : row.selectFirst(".jobLocation, .colLocation, [itemprop=jobLocation]");
+                    var location = city == null ? "" : city.text();
+                    boolean accepted = date.equals(today);
+                    stats.classified(accepted);
+                    log.info("ID {} | {} | {} | {}", id, location.isBlank() ? "-" : location, date,
+                            accepted ? "ACCETTATA" : "SCARTATA");
+                    if (date.isBefore(today)) {
+                        log.info("Scansione terminata alla prima offerta precedente a oggi ({})", date);
+                        return offers;
+                    }
+                    if (accepted) offers.add(new JobOffer("intesa-" + id, link.text(), location, date));
+                } catch (IOException e) {
+                    if (Thread.currentThread().isInterrupted()) throw e;
+                    stats.missingDate();
+                    log.warn("ID {} | {}", id, e.getMessage());
+                }
+            }
+            if (next == Integer.MAX_VALUE) return offers;
             offset = next;
         }
     }
