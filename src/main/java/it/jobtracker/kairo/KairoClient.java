@@ -7,8 +7,11 @@ import java.net.http.*;
 import java.nio.file.*;
 import java.time.*;
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class KairoClient {
+    private static final Logger log = LoggerFactory.getLogger(KairoClient.class);
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
     private final ObjectMapper json = new ObjectMapper();
     private final URI base;
@@ -73,15 +76,16 @@ public final class KairoClient {
     }
 
     void submit(Scan scan) throws IOException {
+        var payload = json.writeValueAsBytes(scan);
         var request = request("completed").header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(scan))).build();
-        var response = send(request);
+                .POST(HttpRequest.BodyPublishers.ofByteArray(payload)).build();
+        var response = send(request, payload);
         if (response.statusCode() != 202 && response.statusCode() != 200) throw error(response);
         // Il chiamante registra la presa in carico prima della GET.
     }
 
     Status lookup(String id) throws IOException {
-        var response = send(request(UUID.fromString(id).toString()).GET().build());
+        var response = send(request(UUID.fromString(id).toString()).GET().build(), null);
         if (response.statusCode() != 200) throw error(response);
         JsonNode node;
         try { node = json.readTree(response.body()); }
@@ -104,13 +108,57 @@ public final class KairoClient {
         return new IOException("Kairo " + response.request().method() + " HTTP " + response.statusCode());
     }
 
-    private HttpResponse<byte[]> send(HttpRequest request) throws IOException {
+    // Mostra solo i campi del contratto. Una risposta di errore può contenere credenziali.
+    private String safeBody(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) return "(nessuno)";
+        try {
+            var body = json.readTree(bytes);
+            if (body == null || !body.isObject()) return "(body omesso)";
+            var safe = json.createObjectNode();
+            body.fields().forEachRemaining(field -> {
+                var value = field.getValue();
+                boolean allowed = switch (field.getKey()) {
+                    case "scanId" -> value.isTextual() && value.asText().matches("[a-fA-F0-9-]{36}");
+                    case "source", "status" -> value.isTextual() && value.asText().matches("[A-Z_]{1,40}");
+                    case "completedAt" -> value.isTextual() && value.asText().matches("[0-9TZ:.+-]+");
+                    case "newOffers", "sent", "failed" -> value.isIntegralNumber();
+                    case "newOfferIds", "missingOfferIds" -> validIds(value);
+                    default -> false;
+                };
+                if (allowed) safe.set(field.getKey(), value);
+            });
+            if (safe.size() < body.size()) safe.put("_campiOmessi", body.size() - safe.size());
+            return safe.toString().replace(key, "[omesso]");
+        } catch (IOException e) {
+            return "(body non JSON omesso)";
+        }
+    }
+
+    private boolean validIds(JsonNode values) {
+        if (!values.isArray()) return false;
+        for (var id : values) {
+            if (!id.isTextual() || !id.asText().matches("intesa-[0-9]+")) return false;
+        }
+        return true;
+    }
+
+    private HttpResponse<byte[]> send(HttpRequest request, byte[] payload) throws IOException {
+        var path = request.uri().getPath();
+        var body = safeBody(payload);
         try {
             for (int attempt = 0; ; attempt++) {
+                log.info("[KAIRO] → {} {} | tentativo {}/3 | Content-Type: {} | body: {}",
+                        request.method(), path, attempt + 1,
+                        request.headers().firstValue("Content-Type").orElse("-"), body);
+                long start = System.nanoTime();
                 try {
                     var r = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                    log.info("[KAIRO] ← {} {} | HTTP {} | {} ms | body: {}", request.method(), path,
+                            r.statusCode(), (System.nanoTime() - start) / 1_000_000, safeBody(r.body()));
                     if (attempt == 2 || (r.statusCode() < 500 && r.statusCode() != 429)) return r;
                 } catch (IOException e) {
+                    log.warn("[KAIRO] {} {} | {} | {} ms", request.method(), path,
+                            e.getClass().getSimpleName(), (System.nanoTime() - start) / 1_000_000);
                     if (attempt == 2) throw new IOException("Kairo non raggiungibile");
                 }
                 Thread.sleep(1000L << attempt);
