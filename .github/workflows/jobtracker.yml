@@ -1,17 +1,41 @@
 name: JobTracker
+run-name: >-
+  ${{
+  inputs.trigger == 'test' && 'JobTracker | Test collegamento' ||
+  inputs.trigger == 'external' && 'JobTracker | Cron esterno' ||
+  github.event_name == 'schedule' && 'JobTracker | Cron GitHub' ||
+  github.event_name == 'workflow_dispatch' && 'JobTracker | Manuale' ||
+  github.event_name == 'pull_request' && github.event.pull_request.title ||
+  github.event.head_commit.message || 'JobTracker'
+  }}
 
 on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      trigger:
+        description: Modalità di avvio
+        type: choice
+        default: manual
+        options:
+          - manual
+          - test
+          - external
   schedule:
-    - cron: '0 8,13,19 * * *'
+    - cron: '0 8,12,16,20 * * *'
       timezone: Europe/Rome
 
 permissions:
   contents: read
 
 jobs:
+  check-dispatch:
+    if: github.event_name == 'workflow_dispatch' && inputs.trigger == 'test'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Collegamento verificato. Nessuna importazione."
+
   verify:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -31,7 +55,11 @@ jobs:
         run: mvn --batch-mode --no-transfer-progress verify
 
   import-jobs:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      (github.event_name == 'schedule' && vars.JOBTRACKER_SCHEDULER != 'external') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (inputs.trigger == 'manual' || inputs.trigger == '' ||
+         (inputs.trigger == 'external' && vars.JOBTRACKER_SCHEDULER == 'external')))
     environment: mongo
     concurrency: jobtracker-atlas
     runs-on: ubuntu-latest
