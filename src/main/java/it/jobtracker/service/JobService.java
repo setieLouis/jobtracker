@@ -1,6 +1,11 @@
 package it.jobtracker.service;
 
 import it.jobtracker.Application;
+import it.jobtracker.kairo.KairoDelivery;
+import it.jobtracker.kairo.KairoClient;
+import java.util.ArrayList;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import it.jobtracker.source.ScanStats;
 import it.jobtracker.repository.JobRepository;
 import it.jobtracker.source.JobSource;
@@ -24,7 +29,15 @@ class JobService {
     private final JobRepository repository;
     private final Clock clock;
 
+    private final KairoDelivery kairo;
+
     JobService(JobSource source, JobRepository repository, Clock clock) {
+        this(source, repository, clock, null);
+    }
+
+    @Autowired
+    JobService(JobSource source, JobRepository repository, Clock clock, @Nullable KairoDelivery kairo) {
+        this.kairo = kairo;
         this.source = source;
         this.repository = repository;
         this.clock = clock;
@@ -52,14 +65,28 @@ class JobService {
         var start = clock.instant().atZone(clock.getZone());
         var today = start.toLocalDate();
         var stats = new ScanStats();
-        int inserted = 0;
+        var inserted = new ArrayList<String>();
+        KairoClient.Status status = null;
         int errors = 0;
         try {
+            IOException recoveryFailure = null;
+            if (kairo != null) {
+                try {
+                    kairo.recover();
+                } catch (IOException e) {
+                    if (Thread.currentThread().isInterrupted()) throw e;
+                    recoveryFailure = e;
+                    log.warn("Kairo | recupero incompleto: {}", e.getMessage());
+                }
+            }
             var offers = source.fetchJobs(today, stats);
             for (var job : offers) {
                 if (!today.equals(job.publishedOn())) continue;
-                if (repository.saveIfAbsent(job, start.toInstant())) inserted++;
+                if (repository.saveIfAbsent(job, start.toInstant())) inserted.add(job.id());
             }
+            if (kairo != null) status = kairo.complete(inserted, clock.instant());
+            if (status != null && status.hasIssues()) throw new IOException("Esito Kairo da verificare");
+            if (recoveryFailure != null) throw recoveryFailure;
         } catch (IOException | RuntimeException e) {
             errors++;
             throw e;
@@ -69,6 +96,17 @@ class JobService {
             var elapsed = Duration.between(start, end);
             var duration = "%02d:%02d:%02d".formatted(
                     elapsed.toHours(), elapsed.toMinutesPart(), elapsed.toSecondsPart());
+            String extra = kairo == null ? "" : """
+                    ╠══════════════════════════╬═════════════╣
+                    ║ Kairo API                ║ %11s ║
+                    ║ Offerte comunicate       ║ %11s ║
+                    ║ Stato scansione          ║ %11.11s ║
+                    ║ Notifiche inviate        ║ %11s ║
+                    ║ Notifiche fallite        ║ %11s ║
+                    ║ Offerte mancanti         ║ %11s ║
+                    """.formatted(status == null ? "N/D" : "OK", status == null ? "-" : inserted.size(),
+                    status == null ? "-" : status.status(), status == null ? "-" : status.sent(),
+                    status == null ? "-" : status.failed(), status == null ? "-" : status.missingOfferIds().size());
             log.info("""
 
                     ╔════════════════════════════════════════╗
@@ -89,10 +127,10 @@ class JobService {
                     ║ Warning                  ║ %11d ║
                     ║ Errori                   ║ %11d ║
                     ║ Nuovi inserimenti        ║ %11d ║
-                    ╚══════════════════════════╩═════════════╝""".formatted(
+                    %s╚══════════════════════════╩═════════════╝""".formatted(
                     today.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), start.format(time), end.format(time),
                     duration, stats.pages(), stats.analyzed(), stats.accepted(), stats.rejected(),
-                    stats.warnings(), errors, inserted));
+                    stats.warnings(), errors, inserted.size(), extra));
         }
     }
 }

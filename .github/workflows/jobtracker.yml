@@ -57,9 +57,13 @@ jobs:
       - name: Importa le offerte Intesa su Atlas
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          KAIRO_API_KEY: ${{ secrets.KAIRO_API_KEY }}
+          KAIRO_API_UR: ${{ secrets.KAIRO_API_UR || secrets.KAIRO_API_URL || vars.KAIRO_API_URL }}
         run: |
           : "${MONGODB_URI:?Configura il secret MONGODB_URI}"
-          java -jar target/jobtracker-*.jar --spring.profiles.active=intesa,batch
+          : "${KAIRO_API_UR:?Configura il secret KAIRO_API_UR}"
+          : "${KAIRO_API_KEY:?Configura il secret KAIRO_API_KEY}"
+          java -jar target/jobtracker-*.jar --spring.profiles.active=intesa,batch,kairo
       - name: Rimuovi IPv4 temporaneo da Atlas
         if: always() && steps.atlas.outputs.created_ip != ''
         env:

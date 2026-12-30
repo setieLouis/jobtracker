@@ -89,3 +89,27 @@ Il workflow JobTracker esegue build e test su push e pull request. Solo le esecu
 Il calendario usa Europe/Rome alle 08, 13 e 19. GitHub può ritardare gli avvii. Per eseguire il batch localmente con la stessa configurazione usa `java -jar target/jobtracker-0.1.0.jar --spring.profiles.active=intesa,batch` dopo `mvn verify`.
 
 Prima dell'importazione il runner rileva l'IPv4 pubblico tramite ipify e verifica la lista IP del progetto. Se manca una regola, ne crea una temporanea per quel solo IP. Attende lo stato ACTIVE e al termine tenta di rimuovere la propria regola anche in caso di errore. In caso di interruzione la regola scade dopo 30 minuti. Le regole preesistenti restano invariate.
+
+## Consegna a Kairo
+
+Il workflow di importazione usa i profili `intesa,batch,kairo`. Configura i due secret `KAIRO_API_KEY` e `KAIRO_API_UR` nell’environment GitHub `mongo`. Il secondo contiene l’URL base HTTPS, senza il percorso `/api/v1`. Per compatibilità il workflow accetta anche `KAIRO_API_URL` come secret o variabile. Se manca uno dei due valori, lo step si ferma prima di avviare Java. Test e build non richiedono credenziali.
+
+```bash
+export KAIRO_API_UR=https://kairo-0gz0.onrender.com
+read -rs -p "Chiave Kairo " KAIRO_API_KEY
+export KAIRO_API_KEY
+```
+
+Per un batch reale da terminale, imposta la connessione allo stesso database Atlas letto da Kairo. Dalla radice del progetto il client legge `src/main/resources/kairo.env` se manca la variabile d’ambiente `KAIRO_API_KEY`. Il file accetta chiave e URL nel formato `NOME=valore`, anche tra virgolette. È escluso dal JAR e da Git. In produzione usa le variabili d’ambiente. Il timeout massimo per richiesta è configurabile con `KAIRO_TIMEOUT_SECONDS` (120 secondi di default).
+
+Il comando seguente può inviare notifiche reali tramite Kairo.
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=intesa,batch,kairo
+```
+
+Senza il profilo `kairo`, con il profilo `local` o con dati simulati il client resta disattivato. Per le prove usa `mvn test` oppure `local,intesa,batch`.
+
+Il batch salva nella collection `kairo_pending` una scansione con gli ID appena inseriti, anche quando la lista è vuota. Servono permessi di lettura, inserimento, aggiornamento e cancellazione sulla collection. Il client chiama `POST /api/v1/scans/completed` e poi `GET /api/v1/scans/{scanId}`. Ritenta fino a tre volte in totale per errori di rete, HTTP 429 e 5xx. Il replay della POST presuppone che Kairo deduplichi per `scanId`.
+
+All’avvio successivo con Kairo attivo, il batch riprende le richieste pendenti. Per quelle già accettate verifica solo lo stato. Rimuove dalla coda le scansioni completate senza errori o offerte mancanti. Per esiti negativi controlla lo scanId nei log e verifica il problema su Kairo. Gli inserimenti delle offerte e la registrazione in coda sono operazioni separate. Un arresto tra le due può richiedere il recupero manuale degli ID prima della scadenza delle offerte.

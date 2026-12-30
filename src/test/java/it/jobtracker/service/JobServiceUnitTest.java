@@ -1,6 +1,8 @@
 package it.jobtracker.service;
 
 import it.jobtracker.Application;
+import it.jobtracker.kairo.KairoClient;
+import it.jobtracker.kairo.KairoDelivery;
 import it.jobtracker.model.JobOffer;
 import it.jobtracker.repository.JobRepository;
 import it.jobtracker.source.JobSource;
@@ -61,5 +63,21 @@ class JobServiceUnitTest {
         assertThatThrownBy(() -> new JobService(source, repository, clock).refresh())
                 .isInstanceOf(java.io.IOException.class);
         assertThat(output.getAll().replaceAll("\s+", " ")).contains("Errori ║ 1", "Nuovi inserimenti ║ 0");
+    }
+
+    @Test
+    void sendsOnlyNewIdsAndReportsKairoStatus(CapturedOutput output) throws Exception {
+        var kairo = mock(KairoDelivery.class);
+        var today = LocalDate.now(clock);
+        var fresh = new JobOffer("intesa-1", "Java", "Roma", today);
+        var existing = new JobOffer("intesa-2", "Cloud", "Roma", today);
+        when(repository.saveIfAbsent(fresh, now)).thenReturn(true);
+        when(kairo.complete(List.of(fresh.id()), now))
+                .thenReturn(new KairoClient.Status("COMPLETED", 2, 0, List.of()));
+        new JobService(date -> List.of(fresh, existing), repository, clock, kairo).refresh();
+        verify(kairo).recover();
+        verify(kairo).complete(List.of(fresh.id()), now);
+        assertThat(output.getAll().replaceAll("\\s+", " ")).contains("Offerte comunicate ║ 1",
+                "Stato scansione ║ COMPLETED", "Notifiche inviate ║ 2");
     }
 }
