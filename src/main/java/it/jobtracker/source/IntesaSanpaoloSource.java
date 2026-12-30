@@ -56,6 +56,18 @@ class IntesaSanpaoloSource implements JobSource {
         return response.parse();
     }
 
+    private static final String AMOUNT = "(?:€|EUR)?\\s*\\d{1,3}(?:[. ]\\d{3}|\\d{2,3})"
+            + "(?:,\\d{2})?(?:\\s*(?:€|euro\\b|EUR\\b))?";
+    private static final Pattern RAL = Pattern.compile(
+            "(?iu)\\b(?:retribuzione\\s+annua(?:le)?\\s+lorda|RAL)\\b\\s*[:=–-]?\\s*"
+            + "((?:(?:a partire da|fino a|compresa tra|tra|da|di|minima di|pari a|circa)\\s+)?"
+            + AMOUNT + "(?:\\s*(?:[-–—]|a|e)\\s*" + AMOUNT + ")?)(?![\\d.,]\\d|\\w)");
+
+    static String ral(Document page) {
+        var match = RAL.matcher(page.text().replace('\u00a0', ' ').replace('\u202f', ' '));
+        return match.find() ? match.group(1).strip() : null;
+    }
+
     static LocalDate publishedOn(Document page) throws IOException {
         var text = page.text().replace('\u00a0', ' ');
         var matcher = DAY_FIRST.matcher(text);
@@ -123,7 +135,7 @@ class IntesaSanpaoloSource implements JobSource {
                         log.info("Scansione terminata alla prima offerta precedente a oggi ({})", date);
                         return offers;
                     }
-                    if (accepted) offers.add(new JobOffer("intesa-" + id, link.text(), location, date, detail.location()));
+                    if (accepted) offers.add(new JobOffer("intesa-" + id, link.text(), location, date, detail.location(), ral(detail)));
                 } catch (IOException e) {
                     if (Thread.currentThread().isInterrupted()) throw e;
                     stats.missingDate();

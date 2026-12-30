@@ -16,6 +16,17 @@ import static org.assertj.core.api.Assertions.*;
 
 class IntesaSanpaoloSourceTest {
     @Test
+    void readsAnnualSalaryWithoutLosingQualifiers() {
+        assertThat(IntesaSanpaoloSource.ral(Jsoup.parse(
+                "<li>Retribuzione annua lorda a partire da <b>60.000&nbsp;€</b></li>")))
+                .isEqualTo("a partire da 60.000 €");
+        assertThat(IntesaSanpaoloSource.ral(Jsoup.parse("RAL: 35.000 – 45.000 euro più bonus")))
+                .isEqualTo("35.000 – 45.000 euro");
+        assertThat(IntesaSanpaoloSource.ral(Jsoup.parse("RAL commisurata all’esperienza. Bonus 5000 €"))).isNull();
+        assertThat(IntesaSanpaoloSource.ral(Jsoup.parse("Stipendio mensile 2.000 €"))).isNull();
+    }
+
+    @Test
     void readsEnglishDates() throws Exception {
         assertThat(IntesaSanpaoloSource.publishedOn(Jsoup.parse(
                 "<span>Date:&nbsp;</span> <span>Nov 29, 2026</span>")))

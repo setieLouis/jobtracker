@@ -28,6 +28,10 @@ class MongoJobRepository implements JobRepository {
                 var missingUrl = Criteria.where("_id").is(offer.id()).and("url").is(null);
                 mongo.updateFirst(Query.query(missingUrl), Update.update("url", offer.url()), JobDocument.class);
             }
+            if (offer.ral() != null && !offer.ral().isBlank()) {
+                var missingRal = Criteria.where("_id").is(offer.id()).and("ral").is(null);
+                mongo.updateFirst(Query.query(missingRal), Update.update("ral", offer.ral()), JobDocument.class);
+            }
             return false;
         }
     }

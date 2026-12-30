@@ -70,6 +70,20 @@ class JobServiceTest {
     }
 
     @Test
+    void backfillsMissingRalWithoutChangingFirstSeen() {
+        var now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        var date = LocalDate.of(2026, 12, 28);
+        var offer = new JobOffer("test-ral", "Expert", "Roma", date, null, "a partire da 60.000 €");
+        var collection = mongo.getCollection("job_offers");
+        var filter = new Document("_id", offer.id());
+        assertThat(repository.saveIfAbsent(new JobOffer(offer.id(), "Expert", "Roma", date), now)).isTrue();
+        assertThat(collection.find(filter).first()).containsEntry("ral", null);
+        assertThat(repository.saveIfAbsent(offer, now.plusSeconds(60))).isFalse();
+        assertThat(collection.find(filter).first()).containsEntry("ral", offer.ral())
+                .containsEntry("createdAt", Date.from(now));
+    }
+
+    @Test
     void createsDailyTtlIndex() {
         assertThat(mongo.getCollection("job_offers").listIndexes()).anySatisfy(index -> {
             assertThat(index.get("key")).isEqualTo(new Document("createdAt", 1));

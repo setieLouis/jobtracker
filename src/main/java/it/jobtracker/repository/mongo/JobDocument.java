@@ -5,6 +5,7 @@ import java.time.Instant;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.MongoId;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 @Document("job_offers")
 record JobDocument(
@@ -13,10 +14,11 @@ record JobDocument(
         String city,
         String publishedOn,
         String url,
+        @Field(write = Field.Write.ALWAYS) String ral,
         @Indexed(expireAfter = "24h") Instant createdAt) {
 
     static JobDocument from(JobOffer offer, Instant firstSeen) {
         return new JobDocument(offer.id(), offer.title(), offer.city(),
-                offer.publishedOn().toString(), offer.url(), firstSeen);
+                offer.publishedOn().toString(), offer.url(), offer.ral(), firstSeen);
     }
 }
