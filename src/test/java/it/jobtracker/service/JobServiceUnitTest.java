@@ -72,12 +72,28 @@ class JobServiceUnitTest {
         var fresh = new JobOffer("intesa-1", "Java", "Roma", today);
         var existing = new JobOffer("intesa-2", "Cloud", "Roma", today);
         when(repository.saveIfAbsent(fresh, now)).thenReturn(true);
-        when(kairo.complete(List.of(fresh.id()), now))
+        when(kairo.complete("INTESA", List.of(fresh.id()), now))
                 .thenReturn(new KairoClient.Status("COMPLETED", 2, 0, List.of()));
         new JobService(date -> List.of(fresh, existing), repository, clock, kairo).refresh();
         verify(kairo).recover();
-        verify(kairo).complete(List.of(fresh.id()), now);
+        verify(kairo).complete("INTESA", List.of(fresh.id()), now);
         assertThat(output.getAll().replaceAll("\\s+", " ")).contains("Offerte comunicate ║ 1",
                 "Stato scansione ║ COMPLETED", "Notifiche inviate ║ 2");
+    }
+
+    @Test
+    void sendsSeparateScansEvenWhenOnlyOneSourceHasNewOffers() throws Exception {
+        var kairo = mock(KairoDelivery.class);
+        var uni = new it.jobtracker.model.JobOffer("unicredit-4", "Java", "Roma", LocalDate.now(clock),
+                null, null, "UNICREDIT");
+        JobSource source = new JobSource() {
+            public String name() { return "UNICREDIT"; }
+            public List<JobOffer> fetchJobs(LocalDate today) { return List.of(uni); }
+        };
+        when(repository.saveIfAbsent(uni, now)).thenReturn(true);
+        new JobService(List.of(date -> List.of(), source), repository, clock, kairo).refresh();
+        verify(kairo).recover();
+        verify(kairo).complete("INTESA", List.of(), now);
+        verify(kairo).complete("UNICREDIT", List.of(uni.id()), now);
     }
 }

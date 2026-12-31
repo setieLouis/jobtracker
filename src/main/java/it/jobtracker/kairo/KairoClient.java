@@ -25,8 +25,8 @@ public final class KairoClient {
     }
 
     public record Scan(String scanId, String source, String completedAt, List<String> newOfferIds, int newOffers) {
-        static Scan create(List<String> ids, Instant end) {
-            return new Scan(UUID.randomUUID().toString(), "INTESA", end.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+        static Scan create(String source, List<String> ids, Instant end) {
+            return new Scan(UUID.randomUUID().toString(), source, end.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
                     .toString(), List.copyOf(ids), ids.size());
         }
     }
@@ -137,7 +137,7 @@ public final class KairoClient {
     private boolean validIds(JsonNode values) {
         if (!values.isArray()) return false;
         for (var id : values) {
-            if (!id.isTextual() || !id.asText().matches("intesa-[0-9]+")) return false;
+            if (!id.isTextual() || !id.asText().matches("(?:intesa|unicredit)-[0-9]+")) return false;
         }
         return true;
     }

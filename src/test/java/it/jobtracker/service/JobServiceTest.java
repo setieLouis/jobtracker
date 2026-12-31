@@ -90,4 +90,19 @@ class JobServiceTest {
             assertThat(((Number) index.get("expireAfterSeconds")).longValue()).isEqualTo(86400);
         });
     }
+
+    @Test
+    void keepsBanksDistinctAndStoresUniCreditPayAsRal() {
+        var date = LocalDate.of(2026, 12, 31);
+        var now = Instant.now();
+        var uni = new JobOffer("unicredit-123", "Developer", "Roma, IT", date, null,
+                "€ 60.000 - € 70.000", "UNICREDIT");
+        var intesa = new JobOffer("test-intesa-123", "Developer", "Roma, IT", date);
+        assertThat(repository.saveIfAbsent(intesa, now)).isTrue();
+        assertThat(repository.saveIfAbsent(uni, now)).isTrue();
+        var collection = mongo.getCollection("job_offers");
+        assertThat(collection.find(new Document("_id", uni.id())).first()).containsEntry("company", "UNICREDIT")
+                .containsEntry("ral", "€ 60.000 - € 70.000").doesNotContainKey("retribution");
+        assertThat(collection.find(new Document("_id", intesa.id())).first()).containsEntry("company", "INTESA");
+    }
 }

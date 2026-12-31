@@ -14,11 +14,12 @@ record JobDocument(
         String city,
         String publishedOn,
         String url,
+        String company,
         @Field(write = Field.Write.ALWAYS) String ral,
         @Indexed(expireAfter = "24h") Instant createdAt) {
 
     static JobDocument from(JobOffer offer, Instant firstSeen) {
         return new JobDocument(offer.id(), offer.title(), offer.city(),
-                offer.publishedOn().toString(), offer.url(), offer.ral(), firstSeen);
+                offer.publishedOn().toString(), offer.url(), offer.company(), offer.ral(), firstSeen);
     }
 }

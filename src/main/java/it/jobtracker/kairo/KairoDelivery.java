@@ -11,7 +11,7 @@ import org.springframework.data.mongodb.core.query.*;
 import org.springframework.stereotype.Service;
 
 @Service
-@Profile("intesa & kairo & !local")
+@Profile("(intesa | unicredit) & kairo & !local")
 public class KairoDelivery {
     private static final String COLLECTION = "kairo_pending";
     private static final org.slf4j.Logger log = LoggerFactory.getLogger(KairoDelivery.class);
@@ -30,8 +30,8 @@ public class KairoDelivery {
 
     record Pending(@org.springframework.data.annotation.Id String id, KairoClient.Scan scan, boolean submitted) {}
 
-    public KairoClient.Status complete(List<String> ids, Instant end) throws IOException {
-        var scan = KairoClient.Scan.create(ids, end);
+    public KairoClient.Status complete(String source, List<String> ids, Instant end) throws IOException {
+        var scan = KairoClient.Scan.create(source, ids, end);
         var pending = mongo.insert(new Pending(scan.scanId(), scan, false), COLLECTION);
         return deliver(pending);
     }

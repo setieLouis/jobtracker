@@ -7,6 +7,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface JobSource {
+    default String name() { return "INTESA"; }
+
     List<JobOffer> fetchJobs(LocalDate today) throws IOException;
 
     default List<JobOffer> fetchJobs(LocalDate today, ScanStats stats) throws IOException {

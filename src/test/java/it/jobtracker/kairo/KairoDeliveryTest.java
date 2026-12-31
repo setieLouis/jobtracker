@@ -65,7 +65,7 @@ class KairoDeliveryTest {
                     "fake-key-345", Duration.ofSeconds(5));
             var delivery = new KairoDelivery(mongo, client);
             var now = Instant.parse("2026-12-30T12:00:00Z");
-            assertThatThrownBy(() -> delivery.complete(List.of("intesa-1"), now)).hasMessageContaining("401");
+            assertThatThrownBy(() -> delivery.complete("INTESA", List.of("intesa-1"), now)).hasMessageContaining("401");
             assertThat(posts).hasSize(2);
             assertThat(posts.get(0)).isEqualTo(posts.get(1));
             var payload = json.readTree(posts.get(0));
@@ -78,7 +78,8 @@ class KairoDeliveryTest {
             assertThat(posts).hasSize(2);
             assertThat(reads.get()).isEqualTo(2);
             assertThat(mongo.getCollection("kairo_pending").countDocuments()).isZero();
-            assertThat(delivery.complete(List.of(), now).status()).isEqualTo("COMPLETED");
+            assertThat(delivery.complete("UNICREDIT", List.of(), now).status()).isEqualTo("COMPLETED");
+            assertThat(json.readTree(posts.get(2)).path("source").asText()).isEqualTo("UNICREDIT");
             assertThat(json.readTree(posts.get(2)).path("newOfferIds")).isEmpty();
             assertThat(output.getAll()).contains("POST /api/v1/scans/completed", "tentativo 2/3",
                     "HTTP 503", "HTTP 202", "HTTP 401", "HTTP 200", " ms | body:",

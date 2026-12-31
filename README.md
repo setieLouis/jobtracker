@@ -118,7 +118,7 @@ Content-Type: application/json
 
 ## Consegna a Kairo
 
-Il workflow di importazione usa i profili `intesa,batch,kairo`. Configura i due secret `KAIRO_API_KEY` e `KAIRO_API_UR` nell’environment GitHub `mongo`. Il secondo contiene l’URL base HTTPS, senza il percorso `/api/v1`. Per compatibilità il workflow accetta anche `KAIRO_API_URL` come secret o variabile. Se manca uno dei due valori, lo step si ferma prima di avviare Java. Test e build non richiedono credenziali.
+Il workflow di importazione usa i profili `intesa,batch,kairo,unicredit`. Configura i due secret `KAIRO_API_KEY` e `KAIRO_API_UR` nell’environment GitHub `mongo`. Il secondo contiene l’URL base HTTPS, senza il percorso `/api/v1`. Per compatibilità il workflow accetta anche `KAIRO_API_URL` come secret o variabile. Se manca uno dei due valori, lo step si ferma prima di avviare Java. Test e build non richiedono credenziali.
 
 ```bash
 export KAIRO_API_UR=https://kairo-0gz0.onrender.com
@@ -139,3 +139,21 @@ Senza il profilo `kairo`, con il profilo `local` o con dati simulati il client r
 Il batch salva nella collection `kairo_pending` una scansione con gli ID appena inseriti, anche quando la lista è vuota. Servono permessi di lettura, inserimento, aggiornamento e cancellazione sulla collection. Il client chiama `POST /api/v1/scans/completed` e poi `GET /api/v1/scans/{scanId}`. Ritenta fino a tre volte in totale per errori di rete, HTTP 429 e 5xx. Il replay della POST presuppone che Kairo deduplichi per `scanId`.
 
 All’avvio successivo con Kairo attivo, il batch riprende le richieste pendenti. Per quelle già accettate verifica solo lo stato. Rimuove dalla coda le scansioni completate senza errori o offerte mancanti. Per esiti negativi controlla lo scanId nei log e verifica il problema su Kairo. Gli inserimenti delle offerte e la registrazione in coda sono operazioni separate. Un arresto tra le due può richiedere il recupero manuale degli ID prima della scadenza delle offerte.
+
+## UniCredit Italia
+
+Il profilo `unicredit` legge [UniCredit Careers](https://careers.unicredit.eu/it_IT/jobsuche). Per una prova locale con MongoDB, senza contattare Kairo, esegui dalla radice:
+
+```bash
+docker compose up -d
+mvn spring-boot:run -Dspring-boot.run.profiles=local,unicredit,batch
+docker compose exec mongo mongosh jobtracker_local --quiet --eval 'db.job_offers.find({company:"UNICREDIT"}).toArray()'
+```
+
+Per entrambe le banche usa `local,intesa,unicredit,batch`. Ogni sorgente ha il proprio riepilogo. Un errore di lettura viene riportato al termine del batch dopo aver tentato anche l’altra sorgente.
+
+Il portale italiano elenca più nazioni. Il parser segue i collegamenti «Avanti», apre soltanto le schede italiane e deduplica per ID. Le date non sono sempre in ordine decrescente, quindi esamina tutte le pagine anche quando trova annunci vecchi. Usa `datePosted` del JSON-LD JobPosting e conserva solo gli annunci di oggi in Europe/Rome. La pausa predefinita è di un secondo per richiesta (`unicredit.delay-ms`). La scansione completa può richiedere diversi minuti.
+
+Gli ID hanno prefisso `unicredit-` o `intesa-`. Il campo `company` identifica la banca sorgente (`UNICREDIT` o `INTESA`). Entrambe le banche usano il campo `ral`. Per UniCredit viene salvato il testo originale del campo «Retribuzione». Se manca, il parser cerca una RAL esplicita nella scheda.
+
+In produzione ogni banca invia a Kairo una scansione separata, anche con zero nuovi ID. Il workflow GitHub Actions include Intesa e UniCredit per impostazione predefinita. Impostare la variabile di repository `ENABLE_UNICREDIT` a `false` per sospendere UniCredit. L’attivazione può generare notifiche reali.

@@ -24,15 +24,16 @@ class MongoJobRepository implements JobRepository {
             mongo.insert(JobDocument.from(offer, firstSeen));
             return true;
         } catch (DuplicateKeyException duplicate) {
-            if (offer.url() != null && !offer.url().isBlank()) {
-                var missingUrl = Criteria.where("_id").is(offer.id()).and("url").is(null);
-                mongo.updateFirst(Query.query(missingUrl), Update.update("url", offer.url()), JobDocument.class);
-            }
-            if (offer.ral() != null && !offer.ral().isBlank()) {
-                var missingRal = Criteria.where("_id").is(offer.id()).and("ral").is(null);
-                mongo.updateFirst(Query.query(missingRal), Update.update("ral", offer.ral()), JobDocument.class);
-            }
+            fillMissing(offer.id(), "url", offer.url());
+            fillMissing(offer.id(), "ral", offer.ral());
+            fillMissing(offer.id(), "company", offer.company());
             return false;
         }
+    }
+
+    private void fillMissing(String id, String field, String value) {
+        if (value == null || value.isBlank()) return;
+        var missing = Criteria.where("_id").is(id).and(field).is(null);
+        mongo.updateFirst(Query.query(missing), Update.update(field, value), JobDocument.class);
     }
 }

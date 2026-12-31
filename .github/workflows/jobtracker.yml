@@ -82,8 +82,9 @@ jobs:
           ATLAS_CLIENT_ID: ${{ secrets.ATLAS_CLIENT_ID }}
           ATLAS_CLIENT_SECRET: ${{ secrets.ATLAS_CLIENT_SECRET }}
         run: python3 .github/scripts/atlas_access.py allow
-      - name: Importa le offerte Intesa su Atlas
+      - name: Importa le offerte su Atlas
         env:
+          ENABLE_UNICREDIT: ${{ vars.ENABLE_UNICREDIT }}
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           KAIRO_API_KEY: ${{ secrets.KAIRO_API_KEY }}
           KAIRO_API_UR: ${{ secrets.KAIRO_API_UR || secrets.KAIRO_API_URL || vars.KAIRO_API_URL }}
@@ -91,7 +92,11 @@ jobs:
           : "${MONGODB_URI:?Configura il secret MONGODB_URI}"
           : "${KAIRO_API_UR:?Configura il secret KAIRO_API_UR}"
           : "${KAIRO_API_KEY:?Configura il secret KAIRO_API_KEY}"
-          java -jar target/jobtracker-*.jar --spring.profiles.active=intesa,batch,kairo
+          profiles=intesa,batch,kairo
+          if [ "$ENABLE_UNICREDIT" != "false" ]; then
+            profiles="$profiles,unicredit"
+          fi
+          java -jar target/jobtracker-*.jar --spring.profiles.active="$profiles"
       - name: Rimuovi IPv4 temporaneo da Atlas
         if: always() && steps.atlas.outputs.created_ip != ''
         env:

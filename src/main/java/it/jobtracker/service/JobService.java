@@ -4,6 +4,7 @@ import it.jobtracker.Application;
 import it.jobtracker.kairo.KairoDelivery;
 import it.jobtracker.kairo.KairoClient;
 import java.util.ArrayList;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
 import it.jobtracker.source.ScanStats;
@@ -25,7 +26,7 @@ import org.springframework.stereotype.Service;
 @Service
 class JobService {
     private static final Logger log = LoggerFactory.getLogger(JobService.class);
-    private final JobSource source;
+    private final List<JobSource> sources;
     private final JobRepository repository;
     private final Clock clock;
 
@@ -35,10 +36,14 @@ class JobService {
         this(source, repository, clock, null);
     }
 
+    JobService(JobSource source, JobRepository repository, Clock clock, KairoDelivery kairo) {
+        this(List.of(source), repository, clock, kairo);
+    }
+
     @Autowired
-    JobService(JobSource source, JobRepository repository, Clock clock, @Nullable KairoDelivery kairo) {
+    JobService(List<JobSource> sources, JobRepository repository, Clock clock, @Nullable KairoDelivery kairo) {
         this.kairo = kairo;
-        this.source = source;
+        this.sources = sources;
         this.repository = repository;
         this.clock = clock;
     }
@@ -62,6 +67,31 @@ class JobService {
     }
 
     public synchronized void refresh() throws IOException {
+        IOException failure = null;
+        if (kairo != null) {
+            try {
+                kairo.recover();
+            } catch (IOException e) {
+                if (Thread.currentThread().isInterrupted()) throw e;
+                failure = e;
+                log.warn("Kairo | recupero incompleto: {}", e.getMessage());
+            }
+        }
+        for (var source : sources) {
+            try {
+                scan(source);
+            } catch (IOException e) {
+                if (Thread.currentThread().isInterrupted()) throw e;
+                log.error("Scansione {} fallita", source.name(), e);
+                if (failure == null) failure = e;
+                else failure.addSuppressed(e);
+            }
+        }
+        if (failure != null) throw failure;
+    }
+
+    private void scan(JobSource source) throws IOException {
+        log.info("Sorgente | {}", source.name());
         var start = clock.instant().atZone(clock.getZone());
         var today = start.toLocalDate();
         var stats = new ScanStats();
@@ -69,24 +99,13 @@ class JobService {
         KairoClient.Status status = null;
         int errors = 0;
         try {
-            IOException recoveryFailure = null;
-            if (kairo != null) {
-                try {
-                    kairo.recover();
-                } catch (IOException e) {
-                    if (Thread.currentThread().isInterrupted()) throw e;
-                    recoveryFailure = e;
-                    log.warn("Kairo | recupero incompleto: {}", e.getMessage());
-                }
-            }
             var offers = source.fetchJobs(today, stats);
             for (var job : offers) {
                 if (!today.equals(job.publishedOn())) continue;
                 if (repository.saveIfAbsent(job, start.toInstant())) inserted.add(job.id());
             }
-            if (kairo != null) status = kairo.complete(inserted, clock.instant());
+            if (kairo != null) status = kairo.complete(source.name(), inserted, clock.instant());
             if (status != null && status.hasIssues()) throw new IOException("Esito Kairo da verificare");
-            if (recoveryFailure != null) throw recoveryFailure;
         } catch (IOException | RuntimeException e) {
             errors++;
             throw e;
