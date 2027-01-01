@@ -2,7 +2,7 @@
 
 Con Java 21 e Maven 3.9, dalla cartella del progetto esegui `mvn test` per i test e `mvn spring-boot:run` per l'avvio.
 
-Senza profili il servizio importa subito le offerte reali di Intesa e UniCredit e ripete la lettura alle 08, 13 e 19 (Europe/Rome). Per una sola esecuzione programmata alle 08 usa:
+Senza profili il servizio importa subito le offerte reali delle 17 sorgenti (Intesa, UniCredit, BPER, Fineco, Banco BPM e le [12 nuove sorgenti](FONTI_BANCHE.md)) e ripete la lettura alle 08, 13 e 19 (Europe/Rome). Per una sola esecuzione programmata alle 08 usa:
 
 ```bash
 JOBS_CRON='0 0 8 * * *' mvn spring-boot:run
@@ -61,7 +61,7 @@ mvn spring-boot:run
 
 Il database è `jobtracker`. L'utente deve poter scrivere nella collection `job_offers` e creare indici. Il profilo `mock` salva le offerte simulate nel database configurato. Per tenere separati i dati simulati da quelli reali usa un'istanza locale per le prove.
 
-La chiave `_id` identifica l'offerta. Per gli annunci reali, `url` contiene il link diretto alla scheda Intesa. Se manca, viene aggiunto quando l'offerta viene nuovamente importata, senza modificare `createdAt`. La data di pubblicazione è una stringa ISO in `publishedOn`. L'indice TTL sul campo BSON Date `createdAt` scade dopo 86.400 secondi dalla prima rilevazione. I duplicati non rinnovano la scadenza. MongoDB elimina i documenti in background, quindi possono restare visibili per qualche tempo dopo la scadenza.
+La chiave `_id` identifica l'offerta. Per gli annunci reali, `url` contiene il link diretto alla scheda della banca. Se manca, viene aggiunto quando l'offerta viene nuovamente importata, senza modificare `createdAt`. La data di pubblicazione è una stringa ISO in `publishedOn`. L'indice TTL sul campo BSON Date `createdAt` scade dopo 86.400 secondi dalla prima rilevazione. I duplicati non rinnovano la scadenza. MongoDB elimina i documenti in background, quindi possono restare visibili per qualche tempo dopo la scadenza.
 
 I test Maven usano un server MongoDB simulato in memoria e non richiedono Atlas.
 
@@ -150,10 +150,45 @@ mvn spring-boot:run -Dspring-boot.run.profiles=local,batch
 docker compose exec mongo mongosh jobtracker_local --quiet --eval 'db.job_offers.find({company:"UNICREDIT"}).toArray()'
 ```
 
-Per entrambe le banche usa `local,batch`. Ogni sorgente ha il proprio riepilogo. Un errore di lettura viene riportato al termine del batch dopo aver tentato anche l’altra sorgente.
+Per tutte le banche usa `local,batch`. Ogni sorgente ha il proprio riepilogo. Un errore di lettura viene riportato al termine del batch dopo aver tentato anche le altre sorgenti.
 
 Il portale italiano elenca più nazioni. Il parser segue i collegamenti «Avanti», apre soltanto le schede italiane e deduplica per ID. Le date non sono sempre in ordine decrescente, quindi esamina tutte le pagine anche quando trova annunci vecchi. Usa `datePosted` del JSON-LD JobPosting e conserva solo gli annunci di oggi in Europe/Rome. La pausa predefinita è di un secondo per richiesta (`unicredit.delay-ms`). La scansione completa può richiedere diversi minuti.
 
-Gli ID hanno prefisso `unicredit-` o `intesa-`. Il campo `company` identifica la banca sorgente (`UNICREDIT` o `INTESA`). Entrambe le banche usano il campo `ral`. Per UniCredit viene salvato il testo originale del campo «Retribuzione». Se manca, il parser cerca una RAL esplicita nella scheda.
+Gli ID hanno un prefisso per sorgente. Il campo `company` identifica la banca, anche quando il portale è condiviso. Le banche usano il campo `ral`. Per UniCredit viene salvato il testo originale del campo «Retribuzione». Se manca, il parser cerca una RAL esplicita nella scheda.
 
-In produzione ogni banca invia a Kairo una scansione separata, anche con zero nuovi ID. Ogni importazione GitHub Actions esegue entrambe le scansioni, Intesa e UniCredit, e può generare notifiche reali.
+In produzione ogni sorgente invia a Kairo una scansione separata, anche con zero nuovi ID. Ogni importazione GitHub Actions esegue le scansioni delle sorgenti attive e può generare notifiche reali.
+
+## BPER
+
+La sorgente legge il [portale carriere BPER](https://fa-ewnv-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/it/sites/BPER-Lavora-Con-Noi/jobs)
+tramite il catalogo pubblico Oracle HCM del sito `CX_1001`. Scorre le pagine e considera
+gli annunci con sede principale italiana e data di pubblicazione odierna in Europe/Rome.
+La candidatura rimane sul portale BPER. La RAL viene cercata nella descrizione breve.
+Gli ID hanno la forma `bper-37`. La sorgente e il campo `company` valgono `BPER`.
+
+Il batch standard rileva la sorgente automaticamente, anche quando non ci sono nuovi annunci.
+Il profilo `mock` la esclude. Configurazioni facoltative: `bper.base-url` per l'origine HTTP
+e `bper.delay-ms` per la pausa fra pagine (1000 ms). Per i test isolati esegui
+`mvn -Dtest=BperSourceTest,SourceProfilesTest test`.
+
+## Fineco e Banco BPM
+
+Le due banche condividono il parser `InterviewebSource` e inviano scansioni separate a Kairo.
+La sorgente `BANCO_BPM` legge il [portale del Gruppo Banco BPM](https://gruppobancobpm.intervieweb.it/it/career).
+I suoi ID hanno prefisso `bancobpm-` e le impostazioni facoltative sono
+`bancobpm.base-url` e `bancobpm.delay-ms` (1000 ms per scheda).
+
+La sorgente `FINECO` legge il [portale carriere FinecoBank](https://finecobank.intervieweb.it/it/career)
+nei profili reali. Analizza le schede italiane e conserva titolo, sede, link di candidatura
+e RAL esplicita, quando presente. Gli ID sono del tipo `fineco-139250`.
+Si possono configurare `fineco.base-url` e `fineco.delay-ms` (1000 ms per scheda).
+
+Quando la scheda contiene una data di pubblicazione in formato JobPosting, si applica
+il filtro giornaliero Europe/Rome. Altrimenti `publishedOn` rimane assente e la prima
+scansione importa anche gli annunci già aperti. Il servizio deve poter leggere e scrivere
+`undated_jobs_seen`, che conserva solo ID e istante della prima rilevazione senza TTL.
+Così un ID privo di data non viene importato di nuovo dopo la scadenza di `job_offers`,
+anche se la posizione viene riaperta con lo stesso ID.
+
+Entrambi i portali verificati espongono una pagina di risultati. Se compare una paginazione
+riconosciuta, il batch segnala l'incompletezza. Test locali con `mvn -Dtest=InterviewebSourceTest,JobServiceTest,SourceProfilesTest test`.

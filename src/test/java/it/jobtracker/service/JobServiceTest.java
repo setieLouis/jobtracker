@@ -105,4 +105,18 @@ class JobServiceTest {
                 .containsEntry("ral", "€ 60.000 - € 70.000").doesNotContainKey("retribution");
         assertThat(collection.find(new Document("_id", intesa.id())).first()).containsEntry("company", "INTESA");
     }
+
+    @Test
+    void undatedFinecoOfferSurvivesExpiryWithoutRepeatedNotifications() {
+        var offer = new JobOffer("fineco-42", "Analista", "Milano, IT", null,
+                "https://finecobank.intervieweb.it/jobs/analista-42/it/", null, "FINECO");
+        var now = Instant.now();
+        var key = new Document("_id", offer.id());
+        assertThat(repository.saveIfAbsent(offer, now)).isTrue();
+        var jobs = mongo.getCollection("job_offers");
+        assertThat(jobs.find(key).first()).containsEntry("company", "FINECO").doesNotContainKey("publishedOn");
+        jobs.deleteOne(key);
+        assertThat(repository.saveIfAbsent(offer, now.plusSeconds(90000))).isFalse();
+        assertThat(jobs.countDocuments(key)).isZero();
+    }
 }

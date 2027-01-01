@@ -20,6 +20,6 @@ record JobDocument(
 
     static JobDocument from(JobOffer offer, Instant firstSeen) {
         return new JobDocument(offer.id(), offer.title(), offer.city(),
-                offer.publishedOn().toString(), offer.url(), offer.company(), offer.ral(), firstSeen);
+                offer.publishedOn() == null ? null : offer.publishedOn().toString(), offer.url(), offer.company(), offer.ral(), firstSeen);
     }
 }

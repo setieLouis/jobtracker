@@ -8,6 +8,7 @@ import java.util.List;
 
 public interface JobSource {
     default String name() { return "INTESA"; }
+    default boolean acceptsUndated() { return false; }
 
     List<JobOffer> fetchJobs(LocalDate today) throws IOException;
 

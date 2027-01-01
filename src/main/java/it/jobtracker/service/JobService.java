@@ -101,7 +101,7 @@ class JobService {
         try {
             var offers = source.fetchJobs(today, stats);
             for (var job : offers) {
-                if (!today.equals(job.publishedOn())) continue;
+                if (job.publishedOn() == null ? !source.acceptsUndated() : !today.equals(job.publishedOn())) continue;
                 if (repository.saveIfAbsent(job, start.toInstant())) inserted.add(job.id());
             }
             if (kairo != null) status = kairo.complete(source.name(), inserted, clock.instant());

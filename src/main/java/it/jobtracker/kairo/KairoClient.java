@@ -137,7 +137,7 @@ public final class KairoClient {
     private boolean validIds(JsonNode values) {
         if (!values.isArray()) return false;
         for (var id : values) {
-            if (!id.isTextual() || !id.asText().matches("(?:intesa|unicredit)-[0-9]+")) return false;
+            if (!id.isTextual() || !id.asText().matches("(?:intesa|unicredit|bper|fineco|bancobpm|credem|iccrea|cassa_centrale|sparkasse|bnl|banca_ifis|mediobanca|banca_piemonte|mediolanum|aidexa|cherry_bank)-[0-9]+|banca_profilo-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")) return false;
         }
         return true;
     }

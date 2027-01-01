@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class SourceProfilesTest {
     @Test
-    void discoversBothBanksByDefaultAndInProduction() {
+    void discoversAllBanksByDefaultAndInProduction() {
         check(false, false);
         check(false, true, "batch", "kairo");
         check(false, false, "local", "batch", "kairo");
@@ -32,7 +32,9 @@ class SourceProfilesTest {
             if (mock) {
                 assertThat(sources).singleElement().isInstanceOf(MockIntesaSanpaoloSource.class);
             } else {
-                assertThat(sources).extracting(JobSource::name).containsExactlyInAnyOrder("INTESA", "UNICREDIT");
+                assertThat(sources).extracting(JobSource::name).containsExactlyInAnyOrder("INTESA", "UNICREDIT", "BPER", "FINECO", "BANCO_BPM",
+                        "CREDEM", "ICCREA", "CASSA_CENTRALE", "SPARKASSE", "BNL", "BANCA_IFIS", "MEDIOBANCA",
+                        "BANCA_PIEMONTE", "MEDIOLANUM", "AIDEXA", "CHERRY_BANK", "BANCA_PROFILO");
             }
         }
     }

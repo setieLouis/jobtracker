@@ -20,6 +20,16 @@ class MongoJobRepository implements JobRepository {
 
     @Override
     public boolean saveIfAbsent(JobOffer offer, Instant firstSeen) {
+        if (offer.publishedOn() != null) return insert(offer, firstSeen);
+        // Gli ID senza data devono sopravvivere al TTL di job_offers.
+        var seen = Query.query(Criteria.where("_id").is(offer.id()));
+        if (mongo.exists(seen, "undated_jobs_seen")) return false;
+        boolean inserted = insert(offer, firstSeen);
+        mongo.upsert(seen, new Update().setOnInsert("firstSeen", firstSeen), "undated_jobs_seen");
+        return inserted;
+    }
+
+    private boolean insert(JobOffer offer, Instant firstSeen) {
         try {
             mongo.insert(JobDocument.from(offer, firstSeen));
             return true;

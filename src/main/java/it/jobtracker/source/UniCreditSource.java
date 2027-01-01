@@ -1,12 +1,9 @@
 package it.jobtracker.source;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import it.jobtracker.model.JobOffer;
 import java.io.IOException;
 import java.net.URI;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.jsoup.Jsoup;
@@ -23,7 +20,6 @@ class UniCreditSource implements JobSource {
     private static final String ROOT = "/it_IT/jobsuche";
     private static final Pattern DETAIL = Pattern.compile(ROOT + "/JobDetail/[^/]+/([0-9]+)/?");
     private static final Pattern OFFSET = Pattern.compile("[?&]jobOffset=([0-9]+)");
-    private static final ObjectMapper JSON = new ObjectMapper();
     private final URI base;
     private final long delay;
 
@@ -82,18 +78,9 @@ class UniCreditSource implements JobSource {
     }
 
     static LocalDate publishedOn(Document page) throws IOException {
-        for (var script : page.select("script[type=application/ld+json]")) {
-            JsonNode root;
-            try { root = JSON.readTree(script.data()); }
-            catch (IOException ignored) { continue; }
-            if (root == null) continue;
-            for (var node : root.findParents("datePosted")) {
-                if (!"JobPosting".equals(node.path("@type").asText())) continue;
-                try { return LocalDate.parse(node.path("datePosted").asText().split("T", 2)[0]); }
-                catch (DateTimeParseException ignored) { }
-            }
-        }
-        throw new IOException("Data di pubblicazione assente o non valida");
+        var date = JobPostingDate.read(page);
+        if (date == null) throw new IOException("Data di pubblicazione assente o non valida");
+        return date;
     }
 
     static JobOffer offer(Listing job, Document detail, LocalDate date) {
