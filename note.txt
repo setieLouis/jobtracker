@@ -6,7 +6,7 @@ podman run -d \
   codex-sandbox \
   tail -f /dev/null
 
-podman exec -it sad_mendel /bin/bash
+podman exec -it friendly_golick /bin/bash
 codex --sandbox danger-full-access
 codex resume 01a2b886-f97d-7e11-94ce-b4ea33c9c822
 mongo locale
