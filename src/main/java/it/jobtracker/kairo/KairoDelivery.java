@@ -40,10 +40,10 @@ public class KairoDelivery {
         IOException failure = null;
         for (var pending : mongo.findAll(Pending.class, COLLECTION)) {
             try {
-                if (deliver(pending).hasIssues()) failure = new IOException("Esito Kairo da verificare per " + pending.id());
+                if (deliver(pending).hasIssues()) failure = new IOException("Esito Kairo da verificare per " + pending.scan().source() + " " + pending.id());
             } catch (IOException e) {
                 if (Thread.currentThread().isInterrupted()) throw e;
-                failure = e;
+                failure = new IOException("[" + pending.scan().source() + "] " + e.getMessage(), e);
                 break; // Evita ulteriori attese durante un disservizio.
             }
         }
@@ -52,13 +52,13 @@ public class KairoDelivery {
 
     private KairoClient.Status deliver(Pending item) throws IOException {
         var query = Query.query(Criteria.where("_id").is(item.id()));
-        log.info("Kairo | scanId {} | nuove {}", item.id(), item.scan().newOffers());
+        log.info("[{}] Kairo | scanId {} | nuove {}", item.scan().source(), item.id(), item.scan().newOffers());
         if (!item.submitted()) {
             client.submit(item.scan());
             mongo.updateFirst(query, Update.update("submitted", true), COLLECTION);
         }
-        var status = client.lookup(item.id());
-        log.info("Kairo | {} | inviate {} | fallite {} | offerte mancanti {}", status.status(),
+        var status = client.lookup(item.id(), item.scan().source());
+        log.info("[{}] Kairo | {} | inviate {} | fallite {} | offerte mancanti {}", item.scan().source(), status.status(),
                 status.sent(), status.failed(), status.missingOfferIds().size());
         if ("COMPLETED".equals(status.status()) && status.failed() == 0 && status.missingOfferIds().isEmpty()) {
             mongo.remove(query, COLLECTION);

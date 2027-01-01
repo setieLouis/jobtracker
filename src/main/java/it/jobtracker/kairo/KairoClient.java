@@ -79,13 +79,13 @@ public final class KairoClient {
         var payload = json.writeValueAsBytes(scan);
         var request = request("completed").header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(payload)).build();
-        var response = send(request, payload);
+        var response = send(request, payload, scan.source());
         if (response.statusCode() != 202 && response.statusCode() != 200) throw error(response);
         // Il chiamante registra la presa in carico prima della GET.
     }
 
-    Status lookup(String id) throws IOException {
-        var response = send(request(UUID.fromString(id).toString()).GET().build(), null);
+    Status lookup(String id, String source) throws IOException {
+        var response = send(request(UUID.fromString(id).toString()).GET().build(), null, source);
         if (response.statusCode() != 200) throw error(response);
         JsonNode node;
         try { node = json.readTree(response.body()); }
@@ -142,22 +142,22 @@ public final class KairoClient {
         return true;
     }
 
-    private HttpResponse<byte[]> send(HttpRequest request, byte[] payload) throws IOException {
+    private HttpResponse<byte[]> send(HttpRequest request, byte[] payload, String source) throws IOException {
         var path = request.uri().getPath();
         var body = safeBody(payload);
         try {
             for (int attempt = 0; ; attempt++) {
-                log.info("[KAIRO] → {} {} | tentativo {}/3 | Content-Type: {} | body: {}",
-                        request.method(), path, attempt + 1,
+                log.info("[{}] [KAIRO] → {} {} | tentativo {}/3 | Content-Type: {} | body: {}",
+                        source, request.method(), path, attempt + 1,
                         request.headers().firstValue("Content-Type").orElse("-"), body);
                 long start = System.nanoTime();
                 try {
                     var r = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
-                    log.info("[KAIRO] ← {} {} | HTTP {} | {} ms | body: {}", request.method(), path,
+                    log.info("[{}] [KAIRO] ← {} {} | HTTP {} | {} ms | body: {}", source, request.method(), path,
                             r.statusCode(), (System.nanoTime() - start) / 1_000_000, safeBody(r.body()));
                     if (attempt == 2 || (r.statusCode() < 500 && r.statusCode() != 429)) return r;
                 } catch (IOException e) {
-                    log.warn("[KAIRO] {} {} | {} | {} ms", request.method(), path,
+                    log.warn("[{}] [KAIRO] {} {} | {} | {} ms", source, request.method(), path,
                             e.getClass().getSimpleName(), (System.nanoTime() - start) / 1_000_000);
                     if (attempt == 2) throw new IOException("Kairo non raggiungibile");
                 }

@@ -81,7 +81,7 @@ class KairoDeliveryTest {
             assertThat(delivery.complete("UNICREDIT", List.of(), now).status()).isEqualTo("COMPLETED");
             assertThat(json.readTree(posts.get(2)).path("source").asText()).isEqualTo("UNICREDIT");
             assertThat(json.readTree(posts.get(2)).path("newOfferIds")).isEmpty();
-            assertThat(output.getAll()).contains("POST /api/v1/scans/completed", "tentativo 2/3",
+            assertThat(output.getAll()).contains("[INTESA] [KAIRO] → POST /api/v1/scans/completed", "[UNICREDIT] [KAIRO] ← GET", "tentativo 2/3",
                     "HTTP 503", "HTTP 202", "HTTP 401", "HTTP 200", " ms | body:",
                     "GET /api/v1/scans/", "body: (nessuno)", posts.get(0),
                     "\"status\":\"COMPLETED\"", "\"newOfferIds\":[]")

@@ -103,7 +103,7 @@ class IntesaSanpaoloSource implements JobSource {
             }
             listings.keySet().removeAll(seen);
             stats.pageRead();
-            log.info("Pagina {} | Annunci trovati: {}", stats.pages(), listings.size());
+            log.info("[INTESA] Pagina {} | Annunci trovati: {}", stats.pages(), listings.size());
             if (listings.isEmpty()) throw new IOException("Elenco assente o ripetuto a startrow=" + offset);
             seen.addAll(listings.keySet());
             for (var entry : listings.entrySet()) {
@@ -117,17 +117,17 @@ class IntesaSanpaoloSource implements JobSource {
                     var location = city == null ? "" : city.text();
                     boolean accepted = date.equals(today);
                     stats.classified(accepted);
-                    log.info("ID {} | {} | {} | {}", id, location.isBlank() ? "-" : location, date,
+                    log.info("[INTESA] ID {} | {} | {} | {}", id, location.isBlank() ? "-" : location, date,
                             accepted ? "ACCETTATA" : "SCARTATA");
                     if (date.isBefore(today)) {
-                        log.info("Scansione terminata alla prima offerta precedente a oggi ({})", date);
+                        log.info("[INTESA] Scansione terminata alla prima offerta precedente a oggi ({})", date);
                         return offers;
                     }
                     if (accepted) offers.add(new JobOffer("intesa-" + id, link.text(), location, date, detail.location(), AnnualSalary.ral(detail)));
                 } catch (IOException e) {
                     if (Thread.currentThread().isInterrupted()) throw e;
                     stats.missingDate();
-                    log.warn("ID {} | {}", id, e.getMessage());
+                    log.warn("[INTESA] ID {} | {}", id, e.getMessage());
                 }
             }
             if (next == Integer.MAX_VALUE) return offers;

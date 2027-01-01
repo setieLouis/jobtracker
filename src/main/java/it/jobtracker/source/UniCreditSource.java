@@ -98,7 +98,7 @@ class UniCreditSource implements JobSource {
             var page = read(offset == 0 ? ROOT : ROOT + "/SearchJobs/?jobRecordsPerPage=15&jobOffset=" + offset);
             var jobs = italianJobs(page);
             stats.pageRead();
-            log.info("UniCredit | Pagina {} | Annunci italiani {}", stats.pages(), jobs.size());
+            log.info("[UNICREDIT] Pagina {} | Annunci italiani {}", stats.pages(), jobs.size());
             for (var job : jobs) {
                 if (!seen.add(job.id())) continue;
                 var detail = read(job.path());
@@ -106,12 +106,12 @@ class UniCreditSource implements JobSource {
                 try { date = publishedOn(detail); }
                 catch (IOException e) {
                     stats.missingDate();
-                    log.warn("UniCredit | ID {} | {}", job.id(), e.getMessage());
+                    log.warn("[UNICREDIT] ID {} | {}", job.id(), e.getMessage());
                     continue;
                 }
                 boolean accepted = today.equals(date);
                 stats.classified(accepted);
-                log.info("UniCredit | ID {} | {} | {}", job.id(), date, accepted ? "ACCETTATA" : "SCARTATA");
+                log.info("[UNICREDIT] ID {} | {} | {}", job.id(), date, accepted ? "ACCETTATA" : "SCARTATA");
                 if (accepted) result.add(offer(job, detail, date));
             }
             var next = page.selectFirst("a.paginationNextLink[href]");

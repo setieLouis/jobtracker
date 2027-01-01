@@ -37,7 +37,7 @@ class JobServiceUnitTest {
         new JobService(source, repository, clock).refresh();
 
         var report = output.getAll().substring(output.getAll().indexOf("╔")).strip();
-        assertThat(report.lines().toList()).hasSize(19).allSatisfy(line -> assertThat(line).hasSize(42));
+        assertThat(report.lines().toList()).hasSize(20).allSatisfy(line -> assertThat(line).hasSize(42));
         assertThat(report.replaceAll("\s+", " ")).containsSubsequence(
                 "RIEPILOGO IMPORTAZIONE", "Data ║ 02/01/2026", "Inizio ║ 00:30:00", "Fine ║ 00:30:00",
                 "Durata ║ 00:00:00", "Pagine analizzate ║ 0", "Annunci analizzati ║ 3",
@@ -82,7 +82,7 @@ class JobServiceUnitTest {
     }
 
     @Test
-    void sendsSeparateScansEvenWhenOnlyOneSourceHasNewOffers() throws Exception {
+    void sendsSeparateScansEvenWhenOnlyOneSourceHasNewOffers(CapturedOutput output) throws Exception {
         var kairo = mock(KairoDelivery.class);
         var uni = new it.jobtracker.model.JobOffer("unicredit-4", "Java", "Roma", LocalDate.now(clock),
                 null, null, "UNICREDIT");
@@ -93,6 +93,9 @@ class JobServiceUnitTest {
         when(repository.saveIfAbsent(uni, now)).thenReturn(true);
         new JobService(List.of(date -> List.of(), source), repository, clock, kairo).refresh();
         verify(kairo).recover();
+        assertThat(output.getAll()).containsSubsequence(
+                "[INTESA] Fine scansione | analizzati 0 | nuovi 0", "Azienda: INTESA",
+                "[UNICREDIT] Fine scansione | analizzati 1 | nuovi 1", "Azienda: UNICREDIT");
         verify(kairo).complete("INTESA", List.of(), now);
         verify(kairo).complete("UNICREDIT", List.of(uni.id()), now);
     }

@@ -82,7 +82,7 @@ class JobService {
                 scan(source);
             } catch (IOException e) {
                 if (Thread.currentThread().isInterrupted()) throw e;
-                log.error("Scansione {} fallita", source.name(), e);
+                log.error("[{}] Scansione fallita", source.name(), e);
                 if (failure == null) failure = e;
                 else failure.addSuppressed(e);
             }
@@ -91,7 +91,7 @@ class JobService {
     }
 
     private void scan(JobSource source) throws IOException {
-        log.info("Sorgente | {}", source.name());
+        log.info("[{}] Inizio scansione", source.name());
         var start = clock.instant().atZone(clock.getZone());
         var today = start.toLocalDate();
         var stats = new ScanStats();
@@ -127,9 +127,10 @@ class JobService {
                     status == null ? "-" : status.status(), status == null ? "-" : status.sent(),
                     status == null ? "-" : status.failed(), status == null ? "-" : status.missingOfferIds().size());
             log.info("""
-
+                    [%s] Fine scansione | analizzati %d | nuovi %d | errori %d
                     ╔════════════════════════════════════════╗
                     ║         RIEPILOGO IMPORTAZIONE         ║
+                    ║ Azienda: %-29s ║
                     ╠══════════════════════════╦═════════════╣
                     ║ Metrica                  ║ Risultato   ║
                     ╠══════════════════════════╬═════════════╣
@@ -147,6 +148,7 @@ class JobService {
                     ║ Errori                   ║ %11d ║
                     ║ Nuovi inserimenti        ║ %11d ║
                     %s╚══════════════════════════╩═════════════╝""".formatted(
+                    source.name(), stats.analyzed(), inserted.size(), errors, source.name().replace('_', ' '),
                     today.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), start.format(time), end.format(time),
                     duration, stats.pages(), stats.analyzed(), stats.accepted(), stats.rejected(),
                     stats.warnings(), errors, inserted.size(), extra));
