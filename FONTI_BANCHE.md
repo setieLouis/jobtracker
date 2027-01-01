@@ -1,8 +1,8 @@
-# Portali bancari italiani
+# Portali bancari per offerte in Italia
 
-Verifica del 1° gennaio 2027. Le 12 sorgenti aggiunte si affiancano a Intesa, UniCredit, BPER, Fineco e Banco BPM. Sono attive fuori dal profilo `mock`. La proprietà facoltativa `jobs.portal-delay-ms` regola la pausa tra le richieste della stessa sorgente (1000 ms).
+Verifica del 1° gennaio 2027. Le 12 sorgenti italiane e le 4 internazionali si affiancano a Intesa, UniCredit, BPER, Fineco e Banco BPM. Sono attive fuori dal profilo `mock`. La proprietà facoltativa `jobs.portal-delay-ms` regola la pausa tra le richieste della stessa sorgente (1000 ms).
 
-## Sorgenti aggiunte
+## Altre sorgenti italiane
 
 I conteggi riportano le schede analizzate durante le prove in sola lettura, incluse quelle scartate. Per le offerte datate si importa solo il giorno corrente in Italia. Nessuna delle schede datate è stata selezionata durante la verifica.
 
@@ -54,3 +54,18 @@ Questi portali non generano notifiche né eventi di scansione.
 | [Banca Progetto](https://www.bancaprogetto.it/it/careers) | HTTP 403, controllare [LinkedIn](https://www.linkedin.com/company/banca-progetto/jobs/) |
 | [Banca Finnat](https://www.bancafinnat.it/it/services/76/Lavora-con-noi) | Invio CV generico |
 | [Banca Investis](https://www.bancainvestis.com/) | Nessun elenco verificato, controllare i post aziendali |
+
+## Banche internazionali in Italia
+
+Verifica in sola lettura del 1° gennaio 2027. Le quattro sorgenti importano solo annunci con sede in Italia e data di pubblicazione del giorno corrente. Nessuno dei 44 annunci analizzati era del giorno della verifica.
+
+| Portale | Sorgente | Annunci analizzati |
+|---|---|---:|
+| [Deutsche Bank](https://careers.db.com/professionals/search-roles/) | DEUTSCHE_BANK | 23 |
+| [Citi](https://jobs.citi.com/location/italy-jobs/287/3175395/2) | CITI | 2 |
+| [ING](https://careers.ing.com/en/location/italy-jobs/2618/3175395/2/1) | ING | 18 |
+| [Barclays](https://search.jobs.barclays/location/italy-jobs/13015/3175395/2) | BARCLAYS | 1 |
+
+Deutsche Bank usa il filtro paese 86 del catalogo BeeSite e verifica il codice IT nelle sedi. Il link porta direttamente alla candidatura Workday. Il catalogo non fornisce la RAL.
+
+Citi, ING e Barclays usano lo stesso lettore. Per ogni scheda il lettore controlla la sede nei dati strutturati JobPosting e cerca una RAL esplicita nella descrizione. Verifica che il numero di ID distinti coincida con il totale dichiarato dal portale. Una scansione incompleta viene segnalata come errore.

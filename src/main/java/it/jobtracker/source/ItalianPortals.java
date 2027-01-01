@@ -11,6 +11,22 @@ import java.net.URI;
 class ItalianPortals {
     @Value("${jobs.portal-delay-ms:1000}") long delay;
 
+    @Bean JobSource ing() {
+        return new TalentBrewSource("ING", "https://careers.ing.com/en/location/italy-jobs/2618/3175395/2/1", delay);
+    }
+
+    @Bean JobSource barclays() {
+        return new TalentBrewSource("BARCLAYS", "https://search.jobs.barclays/location/italy-jobs/13015/3175395/2", delay);
+    }
+
+    @Bean JobSource citi() {
+        return new TalentBrewSource("CITI", "https://jobs.citi.com/location/italy-jobs/287/3175395/2", delay);
+    }
+
+    @Bean JobSource deutscheBank() {
+        return new DeutscheBankSource("https://api-deutschebank.beesite.de/search/", delay);
+    }
+
     @Bean JobSource credem() {
         return new OracleSource("CREDEM", URI.create("https://hczf.fa.em2.oraclecloud.com"), "CX_1", "CX_1", delay);
     }

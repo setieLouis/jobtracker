@@ -34,7 +34,8 @@ class SourceProfilesTest {
             } else {
                 assertThat(sources).extracting(JobSource::name).containsExactlyInAnyOrder("INTESA", "UNICREDIT", "BPER", "FINECO", "BANCO_BPM",
                         "CREDEM", "ICCREA", "CASSA_CENTRALE", "SPARKASSE", "BNL", "BANCA_IFIS", "MEDIOBANCA",
-                        "BANCA_PIEMONTE", "MEDIOLANUM", "AIDEXA", "CHERRY_BANK", "BANCA_PROFILO");
+                        "BANCA_PIEMONTE", "MEDIOLANUM", "AIDEXA", "CHERRY_BANK", "BANCA_PROFILO",
+                        "DEUTSCHE_BANK", "CITI", "ING", "BARCLAYS");
             }
         }
     }

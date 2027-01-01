@@ -2,7 +2,7 @@
 
 Con Java 21 e Maven 3.9, dalla cartella del progetto esegui `mvn test` per i test e `mvn spring-boot:run` per l'avvio.
 
-Senza profili il servizio importa subito le offerte reali delle 17 sorgenti (Intesa, UniCredit, BPER, Fineco, Banco BPM e le [12 nuove sorgenti](FONTI_BANCHE.md)) e ripete la lettura alle 08, 13 e 19 (Europe/Rome). Per una sola esecuzione programmata alle 08 usa:
+Senza profili il servizio importa subito le offerte reali delle [21 sorgenti bancarie](FONTI_BANCHE.md) e ripete la lettura alle 08, 13 e 19 (Europe/Rome). Per una sola esecuzione programmata alle 08 usa:
 
 ```bash
 JOBS_CRON='0 0 8 * * *' mvn spring-boot:run

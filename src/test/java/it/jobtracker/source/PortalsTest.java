@@ -195,4 +195,40 @@ class PortalsTest {
     @Test void sparkasse() throws Exception {
         checkSap("SPARKASSE");
     }
+
+    @Test void deutscheBank() throws Exception {
+        pages.put("/", """
+                {"SearchResult":{"SearchResultCountAll":1,"SearchResultItems":[{"MatchedObjectDescriptor":{
+                "PositionID":"123","PositionTitle":"Analyst","PublicationStartDate":"2027-01-01",
+                "PositionLocation":[{"CountryCode":"IT","CityName":"Roma"},{"CountryCode":"DE","CityName":"Berlin"}],
+                "ApplyURI":["https://db.wd3.myworkdayjobs.com/job/123/apply"]}}]}}
+                """);
+        var source = new DeutscheBankSource(base + "/", 0);
+        assertThat(source.fetchJobs(TODAY)).singleElement().satisfies(job -> {
+            assertThat(job.id()).isEqualTo("deutsche_bank-123");
+            assertThat(job.city()).isEqualTo("Roma, IT");
+        });
+        assertThat(source.fetchJobs(TODAY.plusDays(1))).isEmpty();
+    }
+
+    @Test void internationalPages() throws Exception {
+        String page = """
+                <section id=search-results data-current-page=%d data-total-pages=2 data-total-job-results=2>
+                <a href=/job/1 data-job-id=1>Risk</a>%s</section>
+                """;
+        pages.put("/", page.formatted(1, "<a class=next href=/second>2</a>"));
+        pages.put("/second", page.formatted(2, "<a href=/job/2 data-job-id=2>Finance</a>"));
+        String detail = """
+                <script type="application/ld+json">
+                {"@type":"JobPosting","title":"Risk","datePosted":"2027-01-01",
+                 "jobLocation":[{"address":{"addressCountry":"IT","addressLocality":"Milano"}}]}
+                </script>
+                """;
+        pages.put("/job/1", detail);
+        pages.put("/job/2", detail.replace("2027-01-01", "2026-12-31"));
+        var source = new TalentBrewSource("ING", base, 0);
+        assertThat(source.fetchJobs(TODAY)).extracting(j -> j.id()).containsExactly("ing-1");
+        pages.put("/job/1", detail.replace("IT", "FR"));
+        assertThatThrownBy(() -> source.fetchJobs(TODAY)).isInstanceOf(IOException.class);
+    }
 }
