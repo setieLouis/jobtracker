@@ -11,7 +11,7 @@ import org.springframework.data.mongodb.core.query.*;
 import org.springframework.stereotype.Service;
 
 @Service
-@Profile("(intesa | unicredit) & kairo & !local")
+@Profile("kairo & !local & !mock")
 public class KairoDelivery {
     private static final String COLLECTION = "kairo_pending";
     private static final org.slf4j.Logger log = LoggerFactory.getLogger(KairoDelivery.class);

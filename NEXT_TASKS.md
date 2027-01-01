@@ -61,4 +61,4 @@ Risultato atteso per la scansione del 28 dicembre 2026 — `2026-12-28`, esito `
 
 - [ ] In `IntesaSanpaoloSourceTest`, verificare separatamente il meta tag e lo span serbo, poi un meta tag non valido con span valido.
 - [ ] Verificare la precedenza del meta tag, i casi italiano, inglese e JSON-LD e una scheda senza date leggibili.
-- [ ] Eseguire `mvn test` e un batch con i profili `local,intesa,batch`. Confrontare i warning sullo stesso campione di schede e documentare quelli ancora presenti.
+- [ ] Eseguire `mvn test` e un batch con i profili `local,batch`. Confrontare i warning sullo stesso campione di schede e documentare quelli ancora presenti.

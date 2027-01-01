@@ -2,13 +2,13 @@
 
 Con Java 21 e Maven 3.9, dalla cartella del progetto esegui `mvn test` per i test e `mvn spring-boot:run` per l'avvio.
 
-Il servizio importa subito le offerte simulate di Intesa e ripete la lettura alle 08, 13 e 19 (Europe/Rome). Per una sola esecuzione programmata alle 08 usa:
+Senza profili il servizio importa subito le offerte reali di Intesa e UniCredit e ripete la lettura alle 08, 13 e 19 (Europe/Rome). Per una sola esecuzione programmata alle 08 usa:
 
 ```bash
 JOBS_CRON='0 0 8 * * *' mvn spring-boot:run
 ```
 
-Per provare la deduplicazione imposta `JOBS_CRON='*/10 * * * * *'`. Nei log vedrai due offerte nuove all'avvio e zero nelle successive letture della stessa giornata.
+Per provare la deduplicazione con dati simulati esegui `JOBS_CRON='*/10 * * * * *' mvn spring-boot:run -Dspring-boot.run.profiles=local,mock`. Nei log vedrai due offerte nuove all'avvio e zero nelle successive letture della stessa giornata.
 
 Il file `src/main/resources/mock/intesa-jobs.json` contiene dati inventati. Il campo `daysAgo` vale 0 per oggi e 1 per ieri. La data fa parte dell'identificativo simulato per generare nuove offerte ogni giorno.
 
@@ -34,13 +34,13 @@ mvn spring-boot:run -Dspring-boot.run.profiles=local
 
 Il profilo `local` usa `mongodb://127.0.0.1:27018/jobtracker_local` anche se hai configurato `MONGODB_URI` per Atlas. MongoDB ascolta solo in locale e non richiede credenziali. Il volume conserva i dati tra gli avvii. Se hai MongoDB nativo sulla stessa porta puoi saltare i passaggi Podman.
 
-Per eseguire una sola importazione da Intesa sul database locale:
+Per eseguire una sola importazione da entrambe le banche sul database locale:
 
 ```bash
-mvn spring-boot:run -Dspring-boot.run.profiles=local,intesa,batch
+mvn spring-boot:run -Dspring-boot.run.profiles=local,batch
 ```
 
-Per una singola prova con dati simulati usa `local,batch`. Per leggere gli annunci e fermare MongoDB:
+Per una singola prova con dati simulati usa `local,batch,mock`. Per leggere gli annunci e fermare MongoDB:
 
 ```bash
 podman exec jobtracker-mongo mongosh jobtracker_local --quiet --eval 'db.job_offers.find().toArray()'
@@ -59,7 +59,7 @@ export MONGODB_URI
 mvn spring-boot:run
 ```
 
-Il database è `jobtracker`. L'utente deve poter scrivere nella collection `job_offers` e creare indici. Anche il profilo predefinito salva le offerte simulate nel database configurato. Per tenere separati i dati simulati da quelli reali usa un'istanza locale per le prove.
+Il database è `jobtracker`. L'utente deve poter scrivere nella collection `job_offers` e creare indici. Il profilo `mock` salva le offerte simulate nel database configurato. Per tenere separati i dati simulati da quelli reali usa un'istanza locale per le prove.
 
 La chiave `_id` identifica l'offerta. Per gli annunci reali, `url` contiene il link diretto alla scheda Intesa. Se manca, viene aggiunto quando l'offerta viene nuovamente importata, senza modificare `createdAt`. La data di pubblicazione è una stringa ISO in `publishedOn`. L'indice TTL sul campo BSON Date `createdAt` scade dopo 86.400 secondi dalla prima rilevazione. I duplicati non rinnovano la scadenza. MongoDB elimina i documenti in background, quindi possono restare visibili per qualche tempo dopo la scadenza.
 
@@ -67,20 +67,20 @@ I test Maven usano un server MongoDB simulato in memoria e non richiedono Atlas.
 
 ## Portale Intesa Sanpaolo
 
-Il profilo predefinito usa i dati simulati. Per interrogare il portale pubblico con Java 21 esegui:
+Per interrogare entrambi i portali pubblici con Java 21 esegui:
 
 ```bash
 mvn package
-java -jar target/jobtracker-0.1.0.jar --spring.profiles.active=intesa
+java -jar target/jobtracker-0.1.0.jar --spring.profiles.active=batch
 ```
 
-Il profilo `intesa` limita la ricerca alle offerte in Italia con il filtro del portale `optionsFacetsDD_country=IT` su ogni pagina. La sorgente legge le pagine in ordine di data decrescente e apre le singole schede per verificare la data. Si ferma alla prima scheda con data precedente a oggi oppure alla fine dei risultati. Se la data manca o non è leggibile, registra un avviso e prosegue. Se il portale restituisce risultati fuori ordine, eventuali offerte di oggi successive alla prima scheda più vecchia possono sfuggire. L'intervallo tra richieste è di un secondo (`intesa.delay-ms`). La località rimane vuota quando manca nella riga. I log segnalano eventuali schede saltate. Se il portale è irraggiungibile il servizio riprova al prossimo orario programmato.
+La sorgente Intesa limita la ricerca alle offerte in Italia con il filtro del portale `optionsFacetsDD_country=IT` su ogni pagina. La sorgente legge le pagine in ordine di data decrescente e apre le singole schede per verificare la data. Si ferma alla prima scheda con data precedente a oggi oppure alla fine dei risultati. Se la data manca o non è leggibile, registra un avviso e prosegue. Se il portale restituisce risultati fuori ordine, eventuali offerte di oggi successive alla prima scheda più vecchia possono sfuggire. L'intervallo tra richieste è di un secondo (`intesa.delay-ms`). La località rimane vuota quando manca nella riga. I log segnalano eventuali schede saltate. Se il portale è irraggiungibile il servizio riprova al prossimo orario programmato.
 
-I test HTTP usano un server locale con HTML simulato. Per verificare l'accesso al portale controlla i log dell'importazione con il profilo intesa.
+I test HTTP usano un server locale con HTML simulato. Per verificare l'accesso al portale controlla i log dell'importazione relative a Intesa.
 
 ## GitHub Actions
 
-Il workflow JobTracker esegue build e test su push e pull request. Solo le esecuzioni manuali e programmate avviano anche l'importazione reale. Il profilo `batch` disabilita il cron interno, esegue una sola importazione e chiude Spring. Il profilo `intesa` seleziona il portale reale.
+Il workflow JobTracker esegue build e test su push e pull request. Solo le esecuzioni manuali e programmate avviano anche l'importazione reale. Il profilo `batch` disabilita il cron interno, esegue una sola importazione e chiude Spring. Spring rileva tutte le implementazioni di `JobSource` attive. Le sorgenti reali usano `@Profile("!mock")`.
 
 1. In Settings → Environments → mongo → Environment secrets crea il secret `MONGODB_URI`. Copia solo la URI completa, senza virgolette o prefisso.
 2. Crea un service account Atlas dedicato al progetto con ruolo Project Network Access Manager. Aggiungi nello stesso environment i secret ATLAS_PROJECT_ID (ID progetto di 24 cifre esadecimali), ATLAS_CLIENT_ID e ATLAS_CLIENT_SECRET. Se l'organizzazione richiede una lista IP anche per le API amministrative, serve un runner con uscita già autorizzata. Limita l'environment al branch predefinito e proteggi le modifiche al workflow.
@@ -118,7 +118,7 @@ Content-Type: application/json
 
 ## Consegna a Kairo
 
-Il workflow di importazione usa i profili `intesa,batch,kairo,unicredit`. Configura i due secret `KAIRO_API_KEY` e `KAIRO_API_UR` nell’environment GitHub `mongo`. Il secondo contiene l’URL base HTTPS, senza il percorso `/api/v1`. Per compatibilità il workflow accetta anche `KAIRO_API_URL` come secret o variabile. Se manca uno dei due valori, lo step si ferma prima di avviare Java. Test e build non richiedono credenziali.
+Il workflow di importazione usa i profili `batch,kairo`. Configura i due secret `KAIRO_API_KEY` e `KAIRO_API_UR` nell’environment GitHub `mongo`. Il secondo contiene l’URL base HTTPS, senza il percorso `/api/v1`. Per compatibilità il workflow accetta anche `KAIRO_API_URL` come secret o variabile. Se manca uno dei due valori, lo step si ferma prima di avviare Java. Test e build non richiedono credenziali.
 
 ```bash
 export KAIRO_API_UR=https://kairo-0gz0.onrender.com
@@ -131,10 +131,10 @@ Per un batch reale da terminale, imposta la connessione allo stesso database Atl
 Il comando seguente può inviare notifiche reali tramite Kairo.
 
 ```bash
-mvn spring-boot:run -Dspring-boot.run.profiles=intesa,batch,kairo
+mvn spring-boot:run -Dspring-boot.run.profiles=batch,kairo
 ```
 
-Senza il profilo `kairo`, con il profilo `local` o con dati simulati il client resta disattivato. Per le prove usa `mvn test` oppure `local,intesa,batch`.
+Senza il profilo `kairo`, con il profilo `local` o con dati simulati il client resta disattivato. Per le prove usa `mvn test` oppure `local,batch`.
 
 Il batch salva nella collection `kairo_pending` una scansione con gli ID appena inseriti, anche quando la lista è vuota. Servono permessi di lettura, inserimento, aggiornamento e cancellazione sulla collection. Il client chiama `POST /api/v1/scans/completed` e poi `GET /api/v1/scans/{scanId}`. Ritenta fino a tre volte in totale per errori di rete, HTTP 429 e 5xx. Il replay della POST presuppone che Kairo deduplichi per `scanId`.
 
@@ -142,18 +142,18 @@ All’avvio successivo con Kairo attivo, il batch riprende le richieste pendenti
 
 ## UniCredit Italia
 
-Il profilo `unicredit` legge [UniCredit Careers](https://careers.unicredit.eu/it_IT/jobsuche). Per una prova locale con MongoDB, senza contattare Kairo, esegui dalla radice:
+La sorgente UniCredit legge [UniCredit Careers](https://careers.unicredit.eu/it_IT/jobsuche). Per una prova locale con MongoDB, senza contattare Kairo, esegui dalla radice:
 
 ```bash
 docker compose up -d
-mvn spring-boot:run -Dspring-boot.run.profiles=local,unicredit,batch
+mvn spring-boot:run -Dspring-boot.run.profiles=local,batch
 docker compose exec mongo mongosh jobtracker_local --quiet --eval 'db.job_offers.find({company:"UNICREDIT"}).toArray()'
 ```
 
-Per entrambe le banche usa `local,intesa,unicredit,batch`. Ogni sorgente ha il proprio riepilogo. Un errore di lettura viene riportato al termine del batch dopo aver tentato anche l’altra sorgente.
+Per entrambe le banche usa `local,batch`. Ogni sorgente ha il proprio riepilogo. Un errore di lettura viene riportato al termine del batch dopo aver tentato anche l’altra sorgente.
 
 Il portale italiano elenca più nazioni. Il parser segue i collegamenti «Avanti», apre soltanto le schede italiane e deduplica per ID. Le date non sono sempre in ordine decrescente, quindi esamina tutte le pagine anche quando trova annunci vecchi. Usa `datePosted` del JSON-LD JobPosting e conserva solo gli annunci di oggi in Europe/Rome. La pausa predefinita è di un secondo per richiesta (`unicredit.delay-ms`). La scansione completa può richiedere diversi minuti.
 
 Gli ID hanno prefisso `unicredit-` o `intesa-`. Il campo `company` identifica la banca sorgente (`UNICREDIT` o `INTESA`). Entrambe le banche usano il campo `ral`. Per UniCredit viene salvato il testo originale del campo «Retribuzione». Se manca, il parser cerca una RAL esplicita nella scheda.
 
-In produzione ogni banca invia a Kairo una scansione separata, anche con zero nuovi ID. Il workflow GitHub Actions include Intesa e UniCredit per impostazione predefinita. Impostare la variabile di repository `ENABLE_UNICREDIT` a `false` per sospendere UniCredit. L’attivazione può generare notifiche reali.
+In produzione ogni banca invia a Kairo una scansione separata, anche con zero nuovi ID. Ogni importazione GitHub Actions esegue entrambe le scansioni, Intesa e UniCredit, e può generare notifiche reali.

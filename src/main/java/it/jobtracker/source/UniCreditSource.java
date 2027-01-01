@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("unicredit")
+@Profile("!mock")
 class UniCreditSource implements JobSource {
     private static final org.slf4j.Logger log = LoggerFactory.getLogger(UniCreditSource.class);
     private static final String ROOT = "/it_IT/jobsuche";

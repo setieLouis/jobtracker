@@ -20,7 +20,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = "jobs.cron=-")
-@ActiveProfiles("test")
+@ActiveProfiles("mock")
 class JobServiceTest {
     private static final MongoServer server = new MongoServer(new MemoryBackend());
 

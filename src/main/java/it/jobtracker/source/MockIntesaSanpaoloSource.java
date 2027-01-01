@@ -11,7 +11,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 @Component
-@org.springframework.context.annotation.Profile("!intesa & !unicredit")
+@org.springframework.context.annotation.Profile("mock")
 class MockIntesaSanpaoloSource implements JobSource {
     private record Sample(String id, String title, String city, int daysAgo) {}
 

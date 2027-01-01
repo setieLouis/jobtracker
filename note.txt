@@ -10,7 +10,7 @@ podman exec -it sad_mendel /bin/bash
 codex --sandbox danger-full-access
 codex resume 01a2b886-f97d-7e11-94ce-b4ea33c9c822
 mongo locale
-  mvn spring-boot:run -Dspring-boot.run.profiles=local,intesa,batch
+  mvn spring-boot:run -Dspring-boot.run.profiles=local,batch
   mongodb://127.0.0.1:27018
 
 

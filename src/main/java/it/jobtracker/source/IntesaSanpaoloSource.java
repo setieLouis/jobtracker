@@ -20,7 +20,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("intesa")
+@Profile("!mock")
 class IntesaSanpaoloSource implements JobSource {
     private static final Logger log = LoggerFactory.getLogger(IntesaSanpaoloSource.class);
     private static final Pattern ID = Pattern.compile("/job/.+?/(\\d+)/?$");
